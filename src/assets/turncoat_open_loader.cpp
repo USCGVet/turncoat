@@ -1,6 +1,7 @@
 #include "turncoat_open_loader.h"
 
 #include "../ai/ai_json.h"
+#include "tc_ant_decoder.h"
 #include "wav_loader.h"
 
 #ifndef TURNCOAT_SERVER
@@ -626,6 +627,94 @@ bool LoadGlbMesh(const fs::path& glb_path,
         return out;
     };
 
+    auto read_joints_u8 = [&](int acc_idx) -> std::vector<uint8_t> {
+        if (acc_idx < 0 || static_cast<size_t>(acc_idx) >= accs.size() || !bin_data) return {};
+        const auto& a = accs[static_cast<size_t>(acc_idx)];
+        if (a.buffer_view < 0 || static_cast<size_t>(a.buffer_view) >= views.size()) return {};
+        const auto& v = views[static_cast<size_t>(a.buffer_view)];
+        const size_t base = v.byte_offset + a.byte_offset;
+        std::vector<uint8_t> out(a.count * 4u, 0u);
+        if (a.component_type == 5121) { // uint8 VEC4
+            const size_t stride = v.byte_stride ? v.byte_stride : 4u;
+            if (base + (a.count > 0 ? (a.count - 1) * stride + 4u : 0) > bin_size) return {};
+            for (size_t i = 0; i < a.count; ++i) {
+                std::memcpy(out.data() + i * 4u, bin_data + base + i * stride, 4u);
+            }
+        } else if (a.component_type == 5123) { // uint16 VEC4
+            const size_t stride = v.byte_stride ? v.byte_stride : 8u;
+            if (base + (a.count > 0 ? (a.count - 1) * stride + 8u : 0) > bin_size) return {};
+            for (size_t i = 0; i < a.count; ++i) {
+                uint16_t tmp[4]{};
+                std::memcpy(tmp, bin_data + base + i * stride, 8u);
+                for (int k = 0; k < 4; ++k) out[i * 4u + k] = static_cast<uint8_t>(std::min<uint16_t>(tmp[k], 255u));
+            }
+        }
+        return out;
+    };
+
+    auto read_weights_u8 = [&](int acc_idx) -> std::vector<uint8_t> {
+        if (acc_idx < 0 || static_cast<size_t>(acc_idx) >= accs.size() || !bin_data) return {};
+        const auto& a = accs[static_cast<size_t>(acc_idx)];
+        if (a.buffer_view < 0 || static_cast<size_t>(a.buffer_view) >= views.size()) return {};
+        const auto& v = views[static_cast<size_t>(a.buffer_view)];
+        const size_t base = v.byte_offset + a.byte_offset;
+        std::vector<uint8_t> out(a.count * 4u, 0u);
+        if (a.component_type == 5126) { // float VEC4
+            const size_t stride = v.byte_stride ? v.byte_stride : 16u;
+            if (base + (a.count > 0 ? (a.count - 1) * stride + 16u : 0) > bin_size) return {};
+            for (size_t i = 0; i < a.count; ++i) {
+                float wf[4]{};
+                std::memcpy(wf, bin_data + base + i * stride, 16u);
+                float sum = wf[0] + wf[1] + wf[2] + wf[3];
+                if (sum <= 1e-6f) { wf[0] = 1.0f; wf[1] = wf[2] = wf[3] = 0.0f; sum = 1.0f; }
+                int rem = 255;
+                for (int k = 0; k < 3; ++k) {
+                    int q = static_cast<int>(std::lround(std::clamp(wf[k] / sum, 0.0f, 1.0f) * 255.0f));
+                    q = std::clamp(q, 0, rem);
+                    out[i * 4u + k] = static_cast<uint8_t>(q);
+                    rem -= q;
+                }
+                out[i * 4u + 3] = static_cast<uint8_t>(std::clamp(rem, 0, 255));
+            }
+        } else if (a.component_type == 5121) { // uint8 VEC4
+            const size_t stride = v.byte_stride ? v.byte_stride : 4u;
+            if (base + (a.count > 0 ? (a.count - 1) * stride + 4u : 0) > bin_size) return {};
+            for (size_t i = 0; i < a.count; ++i) {
+                std::memcpy(out.data() + i * 4u, bin_data + base + i * stride, 4u);
+            }
+        } else if (a.component_type == 5123) { // uint16 VEC4
+            const size_t stride = v.byte_stride ? v.byte_stride : 8u;
+            if (base + (a.count > 0 ? (a.count - 1) * stride + 8u : 0) > bin_size) return {};
+            for (size_t i = 0; i < a.count; ++i) {
+                uint16_t wu[4]{};
+                std::memcpy(wu, bin_data + base + i * stride, 8u);
+                for (int k = 0; k < 4; ++k) out[i * 4u + k] = static_cast<uint8_t>(wu[k] >> 8);
+            }
+        }
+        return out;
+    };
+
+    // Optional glTF skin joint node names (for exact bone-name mapping to TcSkeleton)
+    std::vector<std::string> gltf_joint_names;
+    const Json* skins_arr = doc.Find("skins");
+    const Json* nodes_arr_skin = doc.Find("nodes");
+    if (skins_arr && skins_arr->kind == Json::Kind::Array && !skins_arr->items.empty() &&
+        nodes_arr_skin && nodes_arr_skin->kind == Json::Kind::Array) {
+        const Json* jarr = skins_arr->items[0].Find("joints");
+        if (jarr && jarr->kind == Json::Kind::Array) {
+            gltf_joint_names.reserve(jarr->items.size());
+            for (const Json& jv : jarr->items) {
+                int ni = static_cast<int>(JsonNum(&jv, -1.0));
+                if (ni >= 0 && static_cast<size_t>(ni) < nodes_arr_skin->items.size()) {
+                    const Json* nname = nodes_arr_skin->items[static_cast<size_t>(ni)].Find("name");
+                    gltf_joint_names.push_back((nname && nname->kind == Json::Kind::String) ? nname->text : "");
+                } else {
+                    gltf_joint_names.emplace_back();
+                }
+            }
+        }
+    }
+
     out_mesh = LoadedMesh{};
     out_mesh.name = glb_path.stem().string();
     out_mesh.bounds.min_pt = { 1e9f, 1e9f, 1e9f };
@@ -647,12 +736,18 @@ bool LoadGlbMesh(const fs::path& glb_path,
             const size_t nv = pos.size() / 3u;
             const auto nrm = read_floats(JsonInt(attrs, "NORMAL", -1), 3);
             const auto uv = read_floats(JsonInt(attrs, "TEXCOORD_0", -1), 2);
+            const auto jnt = read_joints_u8(JsonInt(attrs, "JOINTS_0", -1));
+            const auto wgt = read_weights_u8(JsonInt(attrs, "WEIGHTS_0", -1));
             const auto idx = read_indices(JsonInt(&prim, "indices", -1), nv);
             if (idx.size() < 3u) continue;
 
             const uint32_t base_v = static_cast<uint32_t>(out_mesh.vertices.size());
             const uint32_t base_i = static_cast<uint32_t>(out_mesh.indices.size());
             out_mesh.vertices.reserve(out_mesh.vertices.size() + nv);
+            const bool prim_skinned = (jnt.size() == nv * 4u && wgt.size() == nv * 4u && !gltf_joint_names.empty());
+            if (prim_skinned) {
+                out_mesh.skin_vertices.reserve(out_mesh.vertices.size() + nv);
+            }
             for (size_t i = 0; i < nv; ++i) {
                 Vec3 p_rh{ pos[i * 3 + 0], pos[i * 3 + 1], pos[i * 3 + 2] };
                 p_rh = TransformPoint(p_rh, world_m);
@@ -668,12 +763,32 @@ bool LoadGlbMesh(const fs::path& glb_path,
                 mv.uv = t0;
                 mv.tangent = { 1.0f, 0.0f, 0.0f, 1.0f };
                 out_mesh.vertices.push_back(mv);
+                if (prim_skinned) {
+                    SkinVertexData sv{};
+                    for (int k = 0; k < 4; ++k) {
+                        sv.bone_indices[k] = jnt[i * 4u + k];
+                        sv.bone_weights[k] = wgt[i * 4u + k];
+                    }
+                    out_mesh.skin_vertices.push_back(sv);
+                }
                 out_mesh.bounds.min_pt.x = std::min(out_mesh.bounds.min_pt.x, p_lh.x);
                 out_mesh.bounds.min_pt.y = std::min(out_mesh.bounds.min_pt.y, p_lh.y);
                 out_mesh.bounds.min_pt.z = std::min(out_mesh.bounds.min_pt.z, p_lh.z);
                 out_mesh.bounds.max_pt.x = std::max(out_mesh.bounds.max_pt.x, p_lh.x);
                 out_mesh.bounds.max_pt.y = std::max(out_mesh.bounds.max_pt.y, p_lh.y);
                 out_mesh.bounds.max_pt.z = std::max(out_mesh.bounds.max_pt.z, p_lh.z);
+            }
+            if (prim_skinned) {
+                out_mesh.has_skinning = true;
+                out_mesh.inv_bind_poses_are_lh = true;
+                out_mesh.is_x_mirrored_lh = false;
+                // Stash joint names in skeleton_name (pipe-separated) so LoadOpenLevel can bind 1:1 to TcSkeleton!
+                if (out_mesh.skeleton_name.empty()) {
+                    for (size_t ji = 0; ji < gltf_joint_names.size(); ++ji) {
+                        if (ji > 0) out_mesh.skeleton_name.push_back('|');
+                        out_mesh.skeleton_name += gltf_joint_names[ji];
+                    }
+                }
             }
             // Flip triangle winding for RH -> LH
             out_mesh.indices.reserve(out_mesh.indices.size() + idx.size());
@@ -946,9 +1061,13 @@ bool LoadOpenLevel(const LoadLevelOptions& opts, LoadedLevel& out_level, std::st
             std::printf("[Turncoat] Loaded %zu/5 open weapon .glb kits\n", loaded_weapons);
         }
 
-        // Orient MPFB2-IK combat-posed TRELLIS.2 soldier (+Z forward in engine LH) and tag anatomical
-        // partIds (v.tangent.w: 0=torso, 1=head, 2=Lleg, 3=Rleg, 4=Larm, 5=Rarm) for GPU shader animation.
-        auto tag_and_pose_soldier = [](LoadedMesh& m) {
+        // Load open 54-bone MPFB2 soldier skeleton if present so skinned .glb soldiers bind 1:1 to GPU skinning!
+        TcSkeleton open_skel;
+        const bool has_open_skel = LoadTcSkeleton("tc_mpfb2_54", open_skel, true, true, "");
+
+        // Orient MPFB2-skinned TRELLIS.2 soldier (+Z forward in engine LH), bind glTF joints 1:1 to TcSkeleton,
+        // and tag anatomical partIds (v.tangent.w) as clean fallback.
+        auto tag_and_pose_soldier = [&](LoadedMesh& m) {
             m.bounds = AABB{};
             for (auto& v : m.vertices) {
                 // 1. Rotate 180 deg around Y so TRELLIS.2 front (-Z after glTF LH Z-flip) faces engine +Z forward!
@@ -962,20 +1081,48 @@ bool LoadOpenLevel(const LoadLevelOptions& opts, LoadedLevel& out_level, std::st
                 const Vec3 p0 = v.pos;
                 const float ax = std::abs(p0.x);
 
-                // 2. Clean anatomical partId tagging for combat-hold meshes (arms already posed in Blender via MPFB2 IK)
+                // 2. Fallback anatomical partId tagging
                 float part_id = 0.0f;
                 const bool is_arm_vert = (p0.y >= 1.04f && p0.y <= 1.48f && p0.z > 0.14f) ||
                                          (p0.y >= 1.12f && p0.y <= 1.48f && ax > 0.20f);
                 if (p0.y >= 1.48f && ax < 0.24f && p0.z < 0.22f) {
                     part_id = 1.0f; // Head / Helmet
                 } else if (is_arm_vert) {
-                    // Left hand reaches forward to foregrip (z > 0.32), right hand grips pistol grip (x > 0, z <= 0.32)
                     part_id = (p0.z > 0.32f || p0.x < 0.0f) ? 4.0f : 5.0f;
                 } else if (p0.y < 0.88f) {
                     part_id = (p0.x < 0.0f) ? 2.0f : 3.0f; // Left (-X) / Right (+X) Leg
                 }
                 v.tangent.w = part_id;
                 m.bounds.expand(v.pos);
+            }
+
+            // 3. Bind glTF JOINTS_0 + WEIGHTS_0 directly to our 54-bone open TcSkeleton!
+            if (has_open_skel && m.has_skinning && m.skin_vertices.size() == m.vertices.size() && !m.skeleton_name.empty()) {
+                std::vector<uint8_t> joint_remap;
+                size_t pos = 0;
+                while (pos <= m.skeleton_name.size()) {
+                    size_t bar = m.skeleton_name.find('|', pos);
+                    std::string jname = (bar == std::string::npos)
+                        ? m.skeleton_name.substr(pos)
+                        : m.skeleton_name.substr(pos, bar - pos);
+                    int32_t sk = open_skel.find_bone(jname);
+                    joint_remap.push_back(sk >= 0 ? static_cast<uint8_t>(sk) : 0u);
+                    if (bar == std::string::npos) break;
+                    pos = bar + 1;
+                }
+                for (auto& sv : m.skin_vertices) {
+                    for (int k = 0; k < 4; ++k) {
+                        uint8_t j = sv.bone_indices[k];
+                        sv.bone_indices[k] = (j < joint_remap.size()) ? joint_remap[j] : 0u;
+                    }
+                }
+                const size_t nb = open_skel.bone_names.size();
+                m.inv_bind_poses = open_skel.inv_bind_poses;
+                m.mesh_bone_to_skeleton.resize(nb);
+                for (size_t b = 0; b < nb; ++b) m.mesh_bone_to_skeleton[b] = static_cast<uint32_t>(b);
+                m.skeleton_name = open_skel.name;
+                m.inv_bind_poses_are_lh = true;
+                m.is_x_mirrored_lh = false;
             }
         };
 

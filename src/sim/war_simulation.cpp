@@ -34217,15 +34217,20 @@ void WarSimulation::Impl::populate_soldier_skinning(
 
     // TC animates whatever a soldier holds on its own weapon bone, so the gun follows the pose exactly. The bone is
     // right-handed like the rest of the skeleton; the soldiers are drawn mirrored into our left-handed world.
+    const bool open_lh_skel = (shared_ant_->skel_3p.name == "tc_mpfb2_54");
     auto weapon_in_pose = [&](const std::vector<assets::BoneTrs>& trs) -> Mat4 {
         if (shared_ant_->bank.wep_root_bone < 0) return invalid_wep;
-        return ConjugateMirrorX(assets::ComputeSkeletonBoneModelTransform(
-            shared_ant_->skel_3p, trs, shared_ant_->bank.wep_root_bone));
+        const Mat4 bm = assets::ComputeSkeletonBoneModelTransform(
+            shared_ant_->skel_3p, trs, shared_ant_->bank.wep_root_bone);
+        return open_lh_skel ? bm : ConjugateMirrorX(bm);
     };
     auto weapon_world = [&](const Mat4& in_pose, uint32_t si, bool keeps_it = false) -> Mat4 {
         const SoldierInstance& s = out_frame.soldiers[si];
         const bool dead = !keeps_it && (s.team_and_flags & (1u << 6)) != 0u; // the gun is gone, unless a ragdoll dropped it
         if (dead || in_pose.m[3][3] < 0.5f) return invalid_wep;
+        if (open_lh_skel) {
+            return in_pose * Mat4::rotation_y(s.yaw) * Mat4::translation(s.pos);
+        }
         return Mat4::translation(grip_of(unpack_soldier_held_item(s.team_and_flags))) * in_pose *
                Mat4::rotation_y(s.yaw) * Mat4::translation(s.pos);
     };
