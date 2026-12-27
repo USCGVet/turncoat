@@ -313,7 +313,21 @@ def build_cad_holo_optic(y_center=0.055, z_rail=0.086):
     add_box(bm, -0.0085, rear_y - 0.0004, z_rail + 0.0195, 0.0070, 0.0008, 0.0050, mat_idx=4)
     add_box(bm, +0.0085, rear_y - 0.0004, z_rail + 0.0195, 0.0070, 0.0008, 0.0050, mat_idx=4)
 
-    # 3. Razor-sharp 1-MOA pinpoint red-orange dot + thin 65-MOA holographic ring dead-center in landscape window!
+    # 3. Clean machined MIL-STD-1913 Picatinny top rail capping the entire upper receiver & handguard
+    #    (eliminates any jagged AI mesh seam along the top of the barrel/handguard!)
+    add_box(bm, 0.0, 0.165, z_rail - 0.005, 0.025, 0.50, 0.012, mat_idx=0)  # solid beveled upper receiver spine
+    add_box(bm, 0.0, 0.165, z_rail + 0.001, 0.021, 0.48, 0.005, mat_idx=1)  # Picatinny rail base
+    for ri in range(28):
+        ry = -0.065 + ri * 0.0165
+        if 0.015 <= ry <= 0.110:
+            continue  # under optic clamp
+        add_box(bm, 0.0, ry, z_rail + 0.0038, 0.0225, 0.0095, 0.0035, mat_idx=1)
+    # Clean low-profile folded front gas block & steel barrel collar at front of handguard
+    add_box(bm, 0.0, 0.425, z_rail - 0.010, 0.024, 0.042, 0.022, mat_idx=0)
+    add_cyl(bm, 0.0, 0.495, z_rail - 0.018, 0.0095, 0.145, axis="Y", segs=18, mat_idx=1)  # clean steel barrel
+    add_cyl(bm, 0.0, 0.568, z_rail - 0.018, 0.0120, 0.042, axis="Y", segs=16, mat_idx=2)  # machined flash hider
+
+    # 4. Razor-sharp 1-MOA pinpoint red-orange dot + thin 65-MOA holographic ring dead-center in landscape window!
     ret_z = z_win_mid
     ret_y = hood_y + 0.004
     # Pinpoint 1-MOA center dot (0.52mm radius — crisp, never covers the target!)
@@ -401,11 +415,11 @@ def upgrade_fp_assault_with_cad_optic():
                 img.pixels[:] = arr.ravel().tolist()
                 img.pack()
 
-    # Cleanly remove the blobby AI holographic sight AND the tall front iron sight post
-    # (y >= -0.04, z > 0.086) so the ADS holographic optic window is 100% unobstructed!
+    # Cleanly remove the blobby AI holographic sight, jagged top rail & tall front iron sight post
+    # (y >= -0.08, z > 0.074) — replaced cleanly by our machined Picatinny top rail + gas block + barrel!
     bm = bmesh.new()
     bm.from_mesh(obj.data)
-    to_del = [f for f in bm.faces if f.calc_center_median().y >= -0.04 and f.calc_center_median().z > 0.086]
+    to_del = [f for f in bm.faces if f.calc_center_median().y >= -0.08 and f.calc_center_median().z > 0.074]
     if to_del:
         bmesh.ops.delete(bm, geom=to_del, context="FACES")
         bm.to_mesh(obj.data)
