@@ -1,0 +1,3319 @@
+{
+  "name": "Central Transit",
+  "id": "tc_transit",
+  "mode": "conquest",
+  "description": "3-level urban subway transit hub: Street Caf\u00e9 Plaza -> Mid Ticket Hall Mezzanine & Twin Escalators -> Lower Vaulted Train Platforms.",
+  "world_size": 512.0,
+  "base_height": 8.32,
+  "ground_y": 8.32,
+  "water_level": -50.0,
+  "terrain_profile_z": [
+    [
+      -256.0,
+      8.32
+    ],
+    [
+      -44.0,
+      8.32
+    ],
+    [
+      -24.0,
+      4.12
+    ],
+    [
+      14.0,
+      4.12
+    ],
+    [
+      28.0,
+      -0.08
+    ],
+    [
+      82.0,
+      -0.08
+    ],
+    [
+      108.0,
+      8.32
+    ],
+    [
+      256.0,
+      8.32
+    ]
+  ],
+  "sun_dir": [
+    0.38,
+    0.72,
+    0.56
+  ],
+  "sun_color": [
+    0.76,
+    0.88,
+    1.0
+  ],
+  "ambient_color": [
+    0.22,
+    0.34,
+    0.48
+  ],
+  "sky_top": [
+    0.1,
+    0.24,
+    0.48
+  ],
+  "sky_horizon": [
+    0.46,
+    0.62,
+    0.78
+  ],
+  "fog_color": [
+    0.4,
+    0.54,
+    0.68
+  ],
+  "fog_start": 68.0,
+  "fog_end": 265.0,
+  "meshes": [
+    {
+      "id": "sub_transit_shell",
+      "file": "transit_shell.glb"
+    },
+    {
+      "id": "sub_concourse_pillar",
+      "file": "models/transit/concourse_pillar.glb"
+    },
+    {
+      "id": "sub_ticket_booth",
+      "file": "models/transit/ticket_booth.glb"
+    },
+    {
+      "id": "sub_turnstile_gate",
+      "file": "models/transit/turnstile_gate.glb"
+    },
+    {
+      "id": "sub_station_bench",
+      "file": "models/transit/station_bench.glb"
+    },
+    {
+      "id": "sub_locker_bank",
+      "file": "models/transit/locker_bank.glb"
+    },
+    {
+      "id": "sub_concrete_barrier",
+      "file": "models/transit/concrete_barrier.glb"
+    },
+    {
+      "id": "sub_sandbag_wall",
+      "file": "models/transit/sandbag_wall.glb"
+    },
+    {
+      "id": "sub_supply_crate",
+      "file": "models/transit/supply_crate.glb"
+    },
+    {
+      "id": "sub_plaza_planter",
+      "file": "models/transit/plaza_planter.glb"
+    },
+    {
+      "id": "light_fixture",
+      "file": "models/transit/light_fixture.glb"
+    },
+    {
+      "id": "sub_kiosk_booth",
+      "file": "models/transit/kiosk_booth.glb"
+    },
+    {
+      "id": "subway_car",
+      "file": "models/transit/subway_car.glb"
+    },
+    {
+      "id": "sub_escalator_rail",
+      "file": "models/transit/escalator_rail.glb"
+    },
+    {
+      "id": "sub_oil_drum",
+      "file": "models/transit/oil_drum.glb"
+    },
+    {
+      "id": "trash_bin",
+      "file": "models/transit/trash_bin.glb"
+    },
+    {
+      "id": "sub_apartment_facade",
+      "file": "models/transit/apartment_facade.glb"
+    },
+    {
+      "id": "street_lamp",
+      "file": "models/transit/street_lamp.glb"
+    },
+    {
+      "id": "sub_hero_cafe_set",
+      "file": "models/transit/hero_cafe_set.glb"
+    },
+    {
+      "id": "sub_hero_ticket_machine",
+      "file": "models/transit/hero_ticket_machine.glb"
+    },
+    {
+      "id": "sub_hero_rubble_cover",
+      "file": "models/transit/hero_rubble_cover.glb"
+    }
+  ],
+  "placements": [
+    {
+      "mesh": "sub_transit_shell",
+      "pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        -45.5,
+        8.4,
+        -104.0
+      ],
+      "rot_deg": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        45.5,
+        8.4,
+        -104.0
+      ],
+      "rot_deg": [
+        -90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        -45.5,
+        8.4,
+        -86.0
+      ],
+      "rot_deg": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        45.5,
+        8.4,
+        -86.0
+      ],
+      "rot_deg": [
+        -90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        -45.5,
+        8.4,
+        -68.0
+      ],
+      "rot_deg": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        45.5,
+        8.4,
+        -68.0
+      ],
+      "rot_deg": [
+        -90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        -45.5,
+        8.4,
+        -50.0
+      ],
+      "rot_deg": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        45.5,
+        8.4,
+        -50.0
+      ],
+      "rot_deg": [
+        -90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        -32.0,
+        8.4,
+        -121.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        -16.0,
+        8.4,
+        -121.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        0.0,
+        8.4,
+        -121.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        16.0,
+        8.4,
+        -121.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        32.0,
+        8.4,
+        -121.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "street_lamp",
+      "pos": [
+        -28.0,
+        8.4,
+        -96.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "street_lamp",
+      "pos": [
+        -28.0,
+        8.4,
+        -76.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "street_lamp",
+      "pos": [
+        -28.0,
+        8.4,
+        -56.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "street_lamp",
+      "pos": [
+        28.0,
+        8.4,
+        -96.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "street_lamp",
+      "pos": [
+        28.0,
+        8.4,
+        -76.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "street_lamp",
+      "pos": [
+        28.0,
+        8.4,
+        -56.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_kiosk_booth",
+      "pos": [
+        0.0,
+        8.4,
+        -61.0
+      ],
+      "rot_deg": [
+        180.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_plaza_planter",
+      "pos": [
+        -17.0,
+        8.4,
+        -72.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concrete_barrier",
+      "pos": [
+        -12.24,
+        8.4,
+        -86.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_sandbag_wall",
+      "pos": [
+        -9.35,
+        8.4,
+        -67.0
+      ],
+      "rot_deg": [
+        15.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "trash_bin",
+      "pos": [
+        -12.8,
+        8.4,
+        -72.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_plaza_planter",
+      "pos": [
+        17.0,
+        8.4,
+        -72.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concrete_barrier",
+      "pos": [
+        12.24,
+        8.4,
+        -86.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_sandbag_wall",
+      "pos": [
+        9.35,
+        8.4,
+        -67.0
+      ],
+      "rot_deg": [
+        -15.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "trash_bin",
+      "pos": [
+        12.8,
+        8.4,
+        -72.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concrete_barrier",
+      "pos": [
+        -6.5,
+        8.4,
+        -76.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concrete_barrier",
+      "pos": [
+        6.5,
+        8.4,
+        -76.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_supply_crate",
+      "pos": [
+        -26.0,
+        8.4,
+        -82.0
+      ],
+      "rot_deg": [
+        20.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_supply_crate",
+      "pos": [
+        26.0,
+        8.4,
+        -82.0
+      ],
+      "rot_deg": [
+        -15.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_oil_drum",
+      "pos": [
+        -24.5,
+        8.4,
+        -80.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_oil_drum",
+      "pos": [
+        24.5,
+        8.4,
+        -80.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_hero_cafe_set",
+      "pos": [
+        -37.5,
+        8.4,
+        -92.0
+      ],
+      "rot_deg": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_hero_cafe_set",
+      "pos": [
+        37.5,
+        8.4,
+        -92.0
+      ],
+      "rot_deg": [
+        -90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_hero_cafe_set",
+      "pos": [
+        -37.5,
+        8.4,
+        -80.0
+      ],
+      "rot_deg": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_hero_cafe_set",
+      "pos": [
+        37.5,
+        8.4,
+        -80.0
+      ],
+      "rot_deg": [
+        -90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_hero_cafe_set",
+      "pos": [
+        -37.5,
+        8.4,
+        -68.0
+      ],
+      "rot_deg": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_hero_cafe_set",
+      "pos": [
+        37.5,
+        8.4,
+        -68.0
+      ],
+      "rot_deg": [
+        -90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_hero_cafe_set",
+      "pos": [
+        -37.5,
+        8.4,
+        -56.0
+      ],
+      "rot_deg": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_hero_cafe_set",
+      "pos": [
+        37.5,
+        8.4,
+        -56.0
+      ],
+      "rot_deg": [
+        -90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_hero_rubble_cover",
+      "pos": [
+        -11.0,
+        8.4,
+        -56.0
+      ],
+      "rot_deg": [
+        12.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_hero_rubble_cover",
+      "pos": [
+        11.0,
+        8.4,
+        -56.0
+      ],
+      "rot_deg": [
+        -14.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_ticket_booth",
+      "pos": [
+        0.0,
+        4.2,
+        -4.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concourse_pillar",
+      "pos": [
+        -12.0,
+        4.2,
+        -16.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concourse_pillar",
+      "pos": [
+        -12.0,
+        4.2,
+        -4.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concourse_pillar",
+      "pos": [
+        -12.0,
+        4.2,
+        8.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concourse_pillar",
+      "pos": [
+        0.0,
+        4.2,
+        -16.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concourse_pillar",
+      "pos": [
+        0.0,
+        4.2,
+        8.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concourse_pillar",
+      "pos": [
+        12.0,
+        4.2,
+        -16.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concourse_pillar",
+      "pos": [
+        12.0,
+        4.2,
+        -4.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concourse_pillar",
+      "pos": [
+        12.0,
+        4.2,
+        8.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_turnstile_gate",
+      "pos": [
+        -18.0,
+        4.2,
+        -11.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_turnstile_gate",
+      "pos": [
+        -15.6,
+        4.2,
+        -11.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_turnstile_gate",
+      "pos": [
+        -9.6,
+        4.2,
+        -11.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_turnstile_gate",
+      "pos": [
+        -7.2,
+        4.2,
+        -11.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_turnstile_gate",
+      "pos": [
+        7.2,
+        4.2,
+        -11.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_turnstile_gate",
+      "pos": [
+        9.6,
+        4.2,
+        -11.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_turnstile_gate",
+      "pos": [
+        15.6,
+        4.2,
+        -11.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_turnstile_gate",
+      "pos": [
+        18.0,
+        4.2,
+        -11.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_hero_ticket_machine",
+      "pos": [
+        -19.5,
+        4.2,
+        -18.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_hero_ticket_machine",
+      "pos": [
+        -17.5,
+        4.2,
+        -18.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_hero_ticket_machine",
+      "pos": [
+        17.5,
+        4.2,
+        -18.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_hero_ticket_machine",
+      "pos": [
+        19.5,
+        4.2,
+        -18.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_hero_rubble_cover",
+      "pos": [
+        -7.5,
+        4.2,
+        11.2
+      ],
+      "rot_deg": [
+        8.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_hero_rubble_cover",
+      "pos": [
+        7.5,
+        4.2,
+        11.2
+      ],
+      "rot_deg": [
+        -8.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_sandbag_wall",
+      "pos": [
+        -10.0,
+        4.2,
+        11.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_sandbag_wall",
+      "pos": [
+        10.0,
+        4.2,
+        11.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_station_bench",
+      "pos": [
+        -16.0,
+        4.2,
+        4.0
+      ],
+      "rot_deg": [
+        180.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "trash_bin",
+      "pos": [
+        -14.0,
+        4.2,
+        4.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_station_bench",
+      "pos": [
+        16.0,
+        4.2,
+        4.0
+      ],
+      "rot_deg": [
+        180.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "trash_bin",
+      "pos": [
+        18.0,
+        4.2,
+        4.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_locker_bank",
+      "pos": [
+        -33.6,
+        4.2,
+        -18.0
+      ],
+      "rot_deg": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_supply_crate",
+      "pos": [
+        -27.5,
+        4.2,
+        -16.0
+      ],
+      "rot_deg": [
+        10.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_locker_bank",
+      "pos": [
+        -33.6,
+        4.2,
+        -6.0
+      ],
+      "rot_deg": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_supply_crate",
+      "pos": [
+        -27.5,
+        4.2,
+        -4.0
+      ],
+      "rot_deg": [
+        10.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_locker_bank",
+      "pos": [
+        -33.6,
+        4.2,
+        6.0
+      ],
+      "rot_deg": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_supply_crate",
+      "pos": [
+        -27.5,
+        4.2,
+        8.0
+      ],
+      "rot_deg": [
+        10.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_locker_bank",
+      "pos": [
+        33.6,
+        4.2,
+        -18.0
+      ],
+      "rot_deg": [
+        -90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_oil_drum",
+      "pos": [
+        28.5,
+        4.2,
+        -19.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_supply_crate",
+      "pos": [
+        27.2,
+        4.2,
+        -16.5
+      ],
+      "rot_deg": [
+        -20.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_locker_bank",
+      "pos": [
+        33.6,
+        4.2,
+        -6.0
+      ],
+      "rot_deg": [
+        -90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_oil_drum",
+      "pos": [
+        28.5,
+        4.2,
+        -7.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_supply_crate",
+      "pos": [
+        27.2,
+        4.2,
+        -4.5
+      ],
+      "rot_deg": [
+        -20.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_locker_bank",
+      "pos": [
+        33.6,
+        4.2,
+        6.0
+      ],
+      "rot_deg": [
+        -90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_oil_drum",
+      "pos": [
+        28.5,
+        4.2,
+        4.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_supply_crate",
+      "pos": [
+        27.2,
+        4.2,
+        7.5
+      ],
+      "rot_deg": [
+        -20.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "light_fixture",
+      "pos": [
+        -14.0,
+        10.0,
+        -16.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passable": true
+    },
+    {
+      "mesh": "light_fixture",
+      "pos": [
+        -14.0,
+        10.0,
+        -4.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passable": true
+    },
+    {
+      "mesh": "light_fixture",
+      "pos": [
+        -14.0,
+        10.0,
+        8.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passable": true
+    },
+    {
+      "mesh": "light_fixture",
+      "pos": [
+        0.0,
+        10.0,
+        -16.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passable": true
+    },
+    {
+      "mesh": "light_fixture",
+      "pos": [
+        0.0,
+        10.0,
+        -4.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passable": true
+    },
+    {
+      "mesh": "light_fixture",
+      "pos": [
+        0.0,
+        10.0,
+        8.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passable": true
+    },
+    {
+      "mesh": "light_fixture",
+      "pos": [
+        14.0,
+        10.0,
+        -16.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passable": true
+    },
+    {
+      "mesh": "light_fixture",
+      "pos": [
+        14.0,
+        10.0,
+        -4.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passable": true
+    },
+    {
+      "mesh": "light_fixture",
+      "pos": [
+        14.0,
+        10.0,
+        8.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passable": true
+    },
+    {
+      "mesh": "light_fixture",
+      "pos": [
+        -8.5,
+        10.0,
+        21.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passable": true
+    },
+    {
+      "mesh": "light_fixture",
+      "pos": [
+        8.5,
+        10.0,
+        21.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passable": true
+    },
+    {
+      "mesh": "subway_car",
+      "pos": [
+        -12.0,
+        -1.0,
+        48.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "subway_car",
+      "pos": [
+        12.0,
+        -1.0,
+        62.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concourse_pillar",
+      "pos": [
+        -22.0,
+        0.0,
+        36.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concourse_pillar",
+      "pos": [
+        22.0,
+        0.0,
+        36.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_sandbag_wall",
+      "pos": [
+        0.0,
+        0.0,
+        36.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_station_bench",
+      "pos": [
+        -18.0,
+        0.0,
+        40.0
+      ],
+      "rot_deg": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_station_bench",
+      "pos": [
+        18.0,
+        0.0,
+        32.0
+      ],
+      "rot_deg": [
+        -90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concourse_pillar",
+      "pos": [
+        -22.0,
+        0.0,
+        52.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concourse_pillar",
+      "pos": [
+        22.0,
+        0.0,
+        52.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_sandbag_wall",
+      "pos": [
+        0.0,
+        0.0,
+        52.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_station_bench",
+      "pos": [
+        -18.0,
+        0.0,
+        56.0
+      ],
+      "rot_deg": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_station_bench",
+      "pos": [
+        18.0,
+        0.0,
+        48.0
+      ],
+      "rot_deg": [
+        -90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concourse_pillar",
+      "pos": [
+        -22.0,
+        0.0,
+        68.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concourse_pillar",
+      "pos": [
+        22.0,
+        0.0,
+        68.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_sandbag_wall",
+      "pos": [
+        0.0,
+        0.0,
+        68.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_station_bench",
+      "pos": [
+        -18.0,
+        0.0,
+        72.0
+      ],
+      "rot_deg": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_station_bench",
+      "pos": [
+        18.0,
+        0.0,
+        64.0
+      ],
+      "rot_deg": [
+        -90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "light_fixture",
+      "pos": [
+        -22.0,
+        7.2,
+        36.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passable": true
+    },
+    {
+      "mesh": "light_fixture",
+      "pos": [
+        -22.0,
+        7.2,
+        52.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passable": true
+    },
+    {
+      "mesh": "light_fixture",
+      "pos": [
+        -22.0,
+        7.2,
+        68.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passable": true
+    },
+    {
+      "mesh": "light_fixture",
+      "pos": [
+        0.0,
+        7.2,
+        36.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passable": true
+    },
+    {
+      "mesh": "light_fixture",
+      "pos": [
+        0.0,
+        7.2,
+        52.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passable": true
+    },
+    {
+      "mesh": "light_fixture",
+      "pos": [
+        0.0,
+        7.2,
+        68.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passable": true
+    },
+    {
+      "mesh": "light_fixture",
+      "pos": [
+        22.0,
+        7.2,
+        36.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passable": true
+    },
+    {
+      "mesh": "light_fixture",
+      "pos": [
+        22.0,
+        7.2,
+        52.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passable": true
+    },
+    {
+      "mesh": "light_fixture",
+      "pos": [
+        22.0,
+        7.2,
+        68.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passable": true
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        -45.5,
+        8.4,
+        116.0
+      ],
+      "rot_deg": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        45.5,
+        8.4,
+        116.0
+      ],
+      "rot_deg": [
+        -90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        -45.5,
+        8.4,
+        132.0
+      ],
+      "rot_deg": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        45.5,
+        8.4,
+        132.0
+      ],
+      "rot_deg": [
+        -90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        -32.0,
+        8.4,
+        141.5
+      ],
+      "rot_deg": [
+        180.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        -16.0,
+        8.4,
+        141.5
+      ],
+      "rot_deg": [
+        180.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        0.0,
+        8.4,
+        141.5
+      ],
+      "rot_deg": [
+        180.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        16.0,
+        8.4,
+        141.5
+      ],
+      "rot_deg": [
+        180.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_apartment_facade",
+      "pos": [
+        32.0,
+        8.4,
+        141.5
+      ],
+      "rot_deg": [
+        180.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "street_lamp",
+      "pos": [
+        -28.0,
+        8.4,
+        122.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "street_lamp",
+      "pos": [
+        28.0,
+        8.4,
+        122.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concrete_barrier",
+      "pos": [
+        -14.0,
+        8.4,
+        118.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concrete_barrier",
+      "pos": [
+        0.0,
+        8.4,
+        118.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_concrete_barrier",
+      "pos": [
+        14.0,
+        8.4,
+        118.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_kiosk_booth",
+      "pos": [
+        -24.0,
+        8.4,
+        124.0
+      ],
+      "rot_deg": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "mesh": "sub_kiosk_booth",
+      "pos": [
+        24.0,
+        8.4,
+        124.0
+      ],
+      "rot_deg": [
+        -90.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ],
+  "lights": [
+    {
+      "pos": [
+        -28.0,
+        13.8,
+        -96.0
+      ],
+      "color": [
+        1.0,
+        0.82,
+        0.56
+      ],
+      "radius": 18.0,
+      "intensity": 1.6
+    },
+    {
+      "pos": [
+        -28.0,
+        13.8,
+        -76.0
+      ],
+      "color": [
+        1.0,
+        0.82,
+        0.56
+      ],
+      "radius": 18.0,
+      "intensity": 1.6
+    },
+    {
+      "pos": [
+        -28.0,
+        13.8,
+        -56.0
+      ],
+      "color": [
+        1.0,
+        0.82,
+        0.56
+      ],
+      "radius": 18.0,
+      "intensity": 1.6
+    },
+    {
+      "pos": [
+        28.0,
+        13.8,
+        -96.0
+      ],
+      "color": [
+        1.0,
+        0.82,
+        0.56
+      ],
+      "radius": 18.0,
+      "intensity": 1.6
+    },
+    {
+      "pos": [
+        28.0,
+        13.8,
+        -76.0
+      ],
+      "color": [
+        1.0,
+        0.82,
+        0.56
+      ],
+      "radius": 18.0,
+      "intensity": 1.6
+    },
+    {
+      "pos": [
+        28.0,
+        13.8,
+        -56.0
+      ],
+      "color": [
+        1.0,
+        0.82,
+        0.56
+      ],
+      "radius": 18.0,
+      "intensity": 1.6
+    },
+    {
+      "pos": [
+        28.0,
+        9.2,
+        -18.0
+      ],
+      "color": [
+        1.0,
+        0.42,
+        0.28
+      ],
+      "radius": 14.0,
+      "intensity": 2.0
+    },
+    {
+      "pos": [
+        28.0,
+        9.2,
+        -6.0
+      ],
+      "color": [
+        1.0,
+        0.42,
+        0.28
+      ],
+      "radius": 14.0,
+      "intensity": 2.0
+    },
+    {
+      "pos": [
+        28.0,
+        9.2,
+        6.0
+      ],
+      "color": [
+        1.0,
+        0.42,
+        0.28
+      ],
+      "radius": 14.0,
+      "intensity": 2.0
+    },
+    {
+      "pos": [
+        -14.0,
+        9.3,
+        -16.0
+      ],
+      "color": [
+        0.62,
+        0.85,
+        1.0
+      ],
+      "radius": 20.0,
+      "intensity": 2.7
+    },
+    {
+      "pos": [
+        -14.0,
+        9.3,
+        -4.0
+      ],
+      "color": [
+        0.62,
+        0.85,
+        1.0
+      ],
+      "radius": 20.0,
+      "intensity": 2.7
+    },
+    {
+      "pos": [
+        -14.0,
+        9.3,
+        8.0
+      ],
+      "color": [
+        0.62,
+        0.85,
+        1.0
+      ],
+      "radius": 20.0,
+      "intensity": 2.7
+    },
+    {
+      "pos": [
+        0.0,
+        9.3,
+        -16.0
+      ],
+      "color": [
+        0.62,
+        0.85,
+        1.0
+      ],
+      "radius": 20.0,
+      "intensity": 2.7
+    },
+    {
+      "pos": [
+        0.0,
+        9.3,
+        -4.0
+      ],
+      "color": [
+        0.62,
+        0.85,
+        1.0
+      ],
+      "radius": 20.0,
+      "intensity": 2.7
+    },
+    {
+      "pos": [
+        0.0,
+        9.3,
+        8.0
+      ],
+      "color": [
+        0.62,
+        0.85,
+        1.0
+      ],
+      "radius": 20.0,
+      "intensity": 2.7
+    },
+    {
+      "pos": [
+        14.0,
+        9.3,
+        -16.0
+      ],
+      "color": [
+        0.62,
+        0.85,
+        1.0
+      ],
+      "radius": 20.0,
+      "intensity": 2.7
+    },
+    {
+      "pos": [
+        14.0,
+        9.3,
+        -4.0
+      ],
+      "color": [
+        0.62,
+        0.85,
+        1.0
+      ],
+      "radius": 20.0,
+      "intensity": 2.7
+    },
+    {
+      "pos": [
+        14.0,
+        9.3,
+        8.0
+      ],
+      "color": [
+        0.62,
+        0.85,
+        1.0
+      ],
+      "radius": 20.0,
+      "intensity": 2.7
+    },
+    {
+      "pos": [
+        -8.5,
+        8.8,
+        21.0
+      ],
+      "color": [
+        0.68,
+        0.88,
+        1.0
+      ],
+      "radius": 22.0,
+      "intensity": 2.8
+    },
+    {
+      "pos": [
+        8.5,
+        8.8,
+        21.0
+      ],
+      "color": [
+        0.68,
+        0.88,
+        1.0
+      ],
+      "radius": 22.0,
+      "intensity": 2.8
+    },
+    {
+      "pos": [
+        -22.0,
+        6.5,
+        36.0
+      ],
+      "color": [
+        0.96,
+        0.72,
+        0.44
+      ],
+      "radius": 21.0,
+      "intensity": 2.7
+    },
+    {
+      "pos": [
+        -22.0,
+        6.5,
+        52.0
+      ],
+      "color": [
+        0.96,
+        0.72,
+        0.44
+      ],
+      "radius": 21.0,
+      "intensity": 2.7
+    },
+    {
+      "pos": [
+        -22.0,
+        6.5,
+        68.0
+      ],
+      "color": [
+        0.96,
+        0.72,
+        0.44
+      ],
+      "radius": 21.0,
+      "intensity": 2.7
+    },
+    {
+      "pos": [
+        0.0,
+        6.5,
+        36.0
+      ],
+      "color": [
+        0.58,
+        0.84,
+        1.0
+      ],
+      "radius": 21.0,
+      "intensity": 2.7
+    },
+    {
+      "pos": [
+        0.0,
+        6.5,
+        52.0
+      ],
+      "color": [
+        0.58,
+        0.84,
+        1.0
+      ],
+      "radius": 21.0,
+      "intensity": 2.7
+    },
+    {
+      "pos": [
+        0.0,
+        6.5,
+        68.0
+      ],
+      "color": [
+        0.58,
+        0.84,
+        1.0
+      ],
+      "radius": 21.0,
+      "intensity": 2.7
+    },
+    {
+      "pos": [
+        22.0,
+        6.5,
+        36.0
+      ],
+      "color": [
+        0.96,
+        0.72,
+        0.44
+      ],
+      "radius": 21.0,
+      "intensity": 2.7
+    },
+    {
+      "pos": [
+        22.0,
+        6.5,
+        52.0
+      ],
+      "color": [
+        0.96,
+        0.72,
+        0.44
+      ],
+      "radius": 21.0,
+      "intensity": 2.7
+    },
+    {
+      "pos": [
+        22.0,
+        6.5,
+        68.0
+      ],
+      "color": [
+        0.96,
+        0.72,
+        0.44
+      ],
+      "radius": 21.0,
+      "intensity": 2.7
+    },
+    {
+      "pos": [
+        -28.0,
+        13.8,
+        122.0
+      ],
+      "color": [
+        1.0,
+        0.82,
+        0.56
+      ],
+      "radius": 18.0,
+      "intensity": 1.6
+    },
+    {
+      "pos": [
+        28.0,
+        13.8,
+        122.0
+      ],
+      "color": [
+        1.0,
+        0.82,
+        0.56
+      ],
+      "radius": 18.0,
+      "intensity": 1.6
+    }
+  ],
+  "conquest": {
+    "tickets_t1": 350,
+    "tickets_t2": 350,
+    "combat_area": {
+      "min": [
+        -52.0,
+        -2.0,
+        -126.0
+      ],
+      "max": [
+        52.0,
+        28.0,
+        146.0
+      ]
+    },
+    "flags": [
+      {
+        "name": "South Plaza",
+        "code": "A",
+        "pos": [
+          0.0,
+          8.4,
+          -76.0
+        ],
+        "radius": 13.0,
+        "owner": 1,
+        "spawns_t1": [
+          [
+            -14.0,
+            8.4,
+            -92.0
+          ],
+          [
+            14.0,
+            8.4,
+            -92.0
+          ],
+          [
+            0.0,
+            8.4,
+            -104.0
+          ]
+        ],
+        "spawns_t2": [
+          [
+            -22.0,
+            8.4,
+            -64.0
+          ],
+          [
+            22.0,
+            8.4,
+            -64.0
+          ]
+        ]
+      },
+      {
+        "name": "Ticket Mezzanine",
+        "code": "B",
+        "pos": [
+          0.0,
+          4.2,
+          -4.0
+        ],
+        "radius": 14.0,
+        "owner": 0,
+        "spawns_t1": [
+          [
+            -16.0,
+            4.2,
+            -16.0
+          ],
+          [
+            16.0,
+            4.2,
+            -16.0
+          ],
+          [
+            -28.0,
+            4.2,
+            -8.0
+          ]
+        ],
+        "spawns_t2": [
+          [
+            -16.0,
+            4.2,
+            8.0
+          ],
+          [
+            16.0,
+            4.2,
+            8.0
+          ],
+          [
+            28.0,
+            4.2,
+            4.0
+          ]
+        ]
+      },
+      {
+        "name": "Train Platforms",
+        "code": "C",
+        "pos": [
+          0.0,
+          0.0,
+          52.0
+        ],
+        "radius": 14.0,
+        "owner": 2,
+        "spawns_t1": [
+          [
+            -22.0,
+            0.0,
+            36.0
+          ],
+          [
+            22.0,
+            0.0,
+            36.0
+          ]
+        ],
+        "spawns_t2": [
+          [
+            -18.0,
+            0.0,
+            68.0
+          ],
+          [
+            18.0,
+            0.0,
+            68.0
+          ],
+          [
+            0.0,
+            8.4,
+            126.0
+          ]
+        ]
+      }
+    ]
+  }
+}

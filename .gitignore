@@ -1,0 +1,61 @@
+# Build outputs
+build/
+bin/
+obj/
+out/
+cache/
+*.exe
+*.dll
+*.pdb
+*.obj
+*.lib
+*.ilk
+*.exp
+*.log
+
+# Local settings & secrets
+*.ini
+.env
+.env.*
+*.key
+secrets/
+
+# Raw/staging asset workspace (curate & export vetted files into assets/)
+asset_src/
+*.blend1
+*.blend2
+*.tmp
+
+# Test captures & screenshots
+screenshots/
+screenshots_*/
+artifacts_*/
+s[0-9]*_*.png
+
+# Guardrail: never accidentally commit retail game archives or proprietary formats
+*.cas
+*.cat
+*.sb
+*.toc
+*.ebx
+*.res
+*.bf3*
+*.skinnedmesh
+*.bundledmesh
+*.staticmesh
+*.zip
+
+# Guardrail: ElevenLabs Sound Effects Terms prohibit redistributing loose SFX files in a public repo
+# (keep local for runtime / packaged game builds, or regenerate with tools/gen_sfx_wave*.py)
+assets/audio/sfx/*.wav
+
+# Python / Node / OS / Editor
+__pycache__/
+*.pyc
+.venv/
+venv/
+.vscode/
+.vs/
+Thumbs.db
+Desktop.ini
+.DS_Store

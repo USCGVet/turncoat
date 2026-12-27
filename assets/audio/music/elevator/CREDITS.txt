@@ -1,0 +1,36 @@
+Music for the elevators of Cloak & Dog Tag
+==========================================
+
+These recordings are not part of Battlefield 3 and not covered by this project's
+license. Each has the license named below; whoever passes them on has to keep
+the credits. For this game they were mixed down to mono and encoded smaller
+(MP3, 64 kbit/s), and it plays them as if out of a small loudspeaker.
+
+1_its_not_over_til_the_bossa_nova.mp3
+    Music: It's Not Over 'Til The Bossa Nova by Shane Ivers - https://www.silvermansound.com
+    Licensed under Creative Commons Attribution 4.0 International
+    https://creativecommons.org/licenses/by/4.0/
+
+2_local_forecast_elevator.mp3
+    "Local Forecast - Elevator" Kevin MacLeod (incompetech.com)
+    Licensed under Creative Commons: By Attribution 3.0
+    https://creativecommons.org/licenses/by/3.0/
+
+3_lobby_time.mp3
+    "Lobby Time" Kevin MacLeod (incompetech.com)
+    Licensed under Creative Commons: By Attribution 3.0
+    https://creativecommons.org/licenses/by/3.0/
+
+4_bossa_antigua.mp3
+    "Bossa Antigua" Kevin MacLeod (incompetech.com)
+    Licensed under Creative Commons: By Attribution 3.0
+    https://creativecommons.org/licenses/by/3.0/
+
+5_opening_move.mp3
+    Music: Opening Move by Shane Ivers - https://www.silvermansound.com
+    Licensed under Creative Commons Attribution 4.0 International
+    https://creativecommons.org/licenses/by/4.0/
+
+Your own tunes: put MP3, WAV, M4A, WMA or FLAC files into
+%LOCALAPPDATA%\BF2Next\elevator_music and they take their turn after these.
+Take a file out of this folder and it is no longer played.
