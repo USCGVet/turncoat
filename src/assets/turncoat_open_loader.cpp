@@ -1030,7 +1030,7 @@ bool LoadOpenLevel(const LoadLevelOptions& opts, LoadedLevel& out_level, std::st
             bool optic;
         };
         static constexpr WeaponKitSpec kSpecs[5] = {
-            { "models/weapons/fp_assault.glb",  {  0.000f, 0.148f, -0.040f }, -0.040f, true  },
+            { "models/weapons/fp_assault.glb",  {  0.000f, 0.142f,  0.055f },  0.015f, true  },
             { "models/weapons/fp_support.glb",  {  0.000f, 0.132f, -0.050f }, -0.050f, true  },
             { "models/weapons/fp_antitank.glb", { -0.055f, 0.120f,  0.000f },  0.000f, true  },
             { "models/weapons/fp_sniper.glb",   {  0.000f, 0.145f, -0.060f }, -0.060f, true  },
@@ -1059,6 +1059,22 @@ bool LoadOpenLevel(const LoadLevelOptions& opts, LoadedLevel& out_level, std::st
         }
         if (loaded_weapons > 0) {
             std::printf("[Turncoat] Loaded %zu/5 open weapon .glb kits\n", loaded_weapons);
+        }
+
+        // Load original CC0 MPFB2 1P gloved tactical arms/hands (T1 Coalition & T2 OPFOR) if present
+        {
+            const fs::path a1 = assets_dir / "models/weapons/fp_arms_t1.glb";
+            const fs::path a2 = assets_dir / "models/weapons/fp_arms_t2.glb";
+            std::error_code aec;
+            std::string aerr;
+            if (fs::exists(a1, aec) && LoadGlbMesh(a1, out_level.fp_arms_mesh_t1, out_level.textures, opts.load_static_meshes, &aerr)) {
+                out_level.fp_arms_mesh_t1.name = "fp_arms_t1";
+                out_level.fp_arms_mesh_t1.is_procedural_fallback = false;
+            }
+            if (fs::exists(a2, aec) && LoadGlbMesh(a2, out_level.fp_arms_mesh_t2, out_level.textures, opts.load_static_meshes, &aerr)) {
+                out_level.fp_arms_mesh_t2.name = "fp_arms_t2";
+                out_level.fp_arms_mesh_t2.is_procedural_fallback = false;
+            }
         }
 
         // Load open 54-bone MPFB2 soldier skeleton if present so skinned .glb soldiers bind 1:1 to GPU skinning!

@@ -4603,6 +4603,12 @@ void Dx12Renderer::Render(const RenderFrameData& frame) {
                 };
 
                 push_1p_part(main_mesh, weapon_world);
+                if (slot == 0u) {
+                    const uint8_t u = frame.player_uniform != 0u ? frame.player_uniform : frame.hud.player_team;
+                    const GpuMesh* arms_m = (u == 2u && impl_->fp_arms_mesh_t2.valid()) ? &impl_->fp_arms_mesh_t2
+                                          : (impl_->fp_arms_mesh_t1.valid() ? &impl_->fp_arms_mesh_t1 : nullptr);
+                    if (arms_m) push_1p_part(arms_m, weapon_world);
+                }
                 if (optic_mesh)  push_1p_part(optic_mesh,  optic_local_xf  * weapon_world);
                 if (barrel_mesh) push_1p_part(barrel_mesh, barrel_local_xf * weapon_world);
                 if (under_mesh)  push_1p_part(under_mesh,  under_local_xf  * weapon_world);

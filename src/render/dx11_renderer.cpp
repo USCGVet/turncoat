@@ -5374,6 +5374,15 @@ struct Dx11Renderer::Impl {
         fp_pose.fp_parts[0] = &gun_mesh;
         fp_pose.part_worlds[0] = gun_world;
         fp_pose.fp_part_count = 1u;
+        if (slot == 0u && fp_pose.fp_part_count < 4u) {
+            const uint8_t u = frame.player_uniform != 0u ? frame.player_uniform : frame.hud.player_team;
+            const GpuMesh* arms_m = (u == 2u && fp_arms_mesh_t2.valid()) ? &fp_arms_mesh_t2
+                                  : (fp_arms_mesh_t1.valid() ? &fp_arms_mesh_t1 : nullptr);
+            if (arms_m) {
+                fp_pose.part_worlds[fp_pose.fp_part_count] = gun_world;
+                fp_pose.fp_parts[fp_pose.fp_part_count++] = arms_m;
+            }
+        }
         if (optic_mesh) {
             fp_pose.part_worlds[fp_pose.fp_part_count] = optic_local_xf * gun_world;
             fp_pose.fp_parts[fp_pose.fp_part_count++] = optic_mesh;
