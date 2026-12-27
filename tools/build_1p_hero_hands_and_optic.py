@@ -488,7 +488,8 @@ def build_gloved_1p_arms(team: int):
     bpy.ops.object.mode_set(mode="POSE")
 
     ik_targets = [
-        ("l", Vector((-0.042, 0.255, -0.025)), Vector((-0.26, 0.06, -0.30))),
+        # Left hand cradling directly under the front handguard so upturned palm + straightened fingers are clearly visible!
+        ("l", Vector((-0.024, 0.335, -0.012)), Vector((-0.24, 0.12, -0.26))),
         ("r", Vector(( 0.022, -0.075, -0.095)), Vector(( 0.24, -0.22, -0.34))),
     ]
     for side, tgt, pole in ik_targets:
@@ -505,10 +506,16 @@ def build_gloved_1p_arms(team: int):
         ik.pole_angle = math.radians(-90.0)
         ik.chain_count = 2
 
-    # Natural finger curl on both hands:
-    # Left hand: 4 fingers curled tightly under handguard, thumb extended slightly forward along left rail!
+    # Supinate left wrist/hand (+Y roll) so PALM faces UPWARD cradling the underside of the handguard!
+    if "hand_l" in rig.pose.bones:
+        pb = rig.pose.bones["hand_l"]
+        pb.rotation_mode = "XYZ"
+        pb.rotation_euler = (math.radians(-6.0), math.radians(+72.0), math.radians(-12.0))
+
+    # Left hand: straightened, gently relaxed fingers cradling the underside/right of the handguard;
+    # Right hand: firm combat grip around pistol grip (index slightly straighter on trigger).
     for finger in ("index", "middle", "ring", "pinky"):
-        for seg, deg in [("01", 42.0), ("02", 52.0), ("03", 38.0)]:
+        for seg, deg in [("01", 12.0), ("02", 14.0), ("03", 10.0)]:
             bname = f"{finger}_{seg}_l"
             if bname in rig.pose.bones:
                 pb = rig.pose.bones[bname]
@@ -519,19 +526,18 @@ def build_gloved_1p_arms(team: int):
             if bname in rig.pose.bones:
                 pb = rig.pose.bones[bname]
                 pb.rotation_mode = "XYZ"
-                # Right index finger slightly straighter along trigger!
                 ang = deg * 0.45 if finger == "index" else deg
                 pb.rotation_euler = (math.radians(ang), 0.0, 0.0)
 
-    # Left thumb pointing forward along left side of handguard (classic BF3 1P silhouette!)
+    # Left thumb straightened forward cleanly along the left side of the handguard
     if "thumb_01_l" in rig.pose.bones:
         pb = rig.pose.bones["thumb_01_l"]
         pb.rotation_mode = "XYZ"
-        pb.rotation_euler = (math.radians(-12.0), math.radians(15.0), math.radians(-22.0))
+        pb.rotation_euler = (math.radians(-6.0), math.radians(10.0), math.radians(-10.0))
     if "thumb_02_l" in rig.pose.bones:
         pb = rig.pose.bones["thumb_02_l"]
         pb.rotation_mode = "XYZ"
-        pb.rotation_euler = (math.radians(8.0), 0.0, 0.0)
+        pb.rotation_euler = (math.radians(4.0), 0.0, 0.0)
 
     bpy.context.view_layer.update()
     bpy.ops.object.mode_set(mode="OBJECT")
