@@ -127,104 +127,177 @@ def add_rounded_frame(bm, y_center, length, half_w_in, half_w_out, z_lo_in, z_hi
                 pass
 
 
+def add_phillips_screw(bm, cx, rear_y, cz, r=0.0030, mat_rim=2, mat_slot=1):
+    """Build a crisp machined Phillips-head screw on the rear face (-Y) with outer washer rim + recessed '+' cross slot."""
+    # Recessed washer bezel + flat screw head
+    add_cyl(bm, cx, rear_y + 0.0002, cz, r * 1.18, 0.0008, axis="Y", segs=16, mat_idx=mat_slot)
+    add_cyl(bm, cx, rear_y - 0.0003, cz, r * 0.96, 0.0010, axis="Y", segs=16, mat_idx=mat_rim)
+    # Crisp dark '+' Phillips cross-slot on the front (-Y) face of the screw head
+    slot_w = r * 0.34
+    slot_l = r * 1.48
+    add_box(bm, cx, rear_y - 0.00085, cz, slot_l, 0.0005, slot_w, mat_idx=mat_slot)
+    add_box(bm, cx, rear_y - 0.00085, cz, slot_w, 0.0005, slot_l, mat_idx=mat_slot)
+
+
+def add_unified_housing_shell(bm, y0, y1, half_w_bot, half_w_top, z_bot, z_top, r_top=0.0095, r_bot=0.0045, segs=8, mat_idx=1):
+    """Build a single unified monolithic optic chassis (tapered rounded-arch profile from Picatinny base to top hood)."""
+    pts = []
+    # Top-right rounded corner
+    cx, cz = half_w_top - r_top, z_top - r_top
+    for s in range(segs + 1):
+        a = 0.0 + 0.5 * math.pi * (s / segs)
+        pts.append((cx + r_top * math.cos(a), cz + r_top * math.sin(a)))
+    # Top-left rounded corner
+    cx, cz = -half_w_top + r_top, z_top - r_top
+    for s in range(segs + 1):
+        a = 0.5 * math.pi + 0.5 * math.pi * (s / segs)
+        pts.append((cx + r_top * math.cos(a), cz + r_top * math.sin(a)))
+    # Bottom-left subtle chamfered corner
+    cx, cz = -half_w_bot + r_bot, z_bot + r_bot
+    for s in range(segs + 1):
+        a = math.pi + 0.5 * math.pi * (s / segs)
+        pts.append((cx + r_bot * math.cos(a), cz + r_bot * math.sin(a)))
+    # Bottom-right subtle chamfered corner
+    cx, cz = half_w_bot - r_bot, z_bot + r_bot
+    for s in range(segs + 1):
+        a = 1.5 * math.pi + 0.5 * math.pi * (s / segs)
+        pts.append((cx + r_bot * math.cos(a), cz + r_bot * math.sin(a)))
+    return pts
+
+
 def build_cad_holo_optic(y_center=0.055, z_rail=0.086):
-    """Build a sleek, rounded-bevel machined holographic sight (EOTech-style silhouette):
-      - True circular-fillet rounded outer protective hood + rounded inner aperture bezel
-      - Flush recessed dark Torx screws & subtle matte rear NV/brightness buttons
-      - 100% unobstructed rounded rectangular viewing window centered at (0, y_center, z_rail + 0.056)
-      - Crisp glowing red-dot holographic reticle centered inside the sight window!
+    """Build a single unified, wide-landscape hard-surface holographic sight:
+      - One continuous monolithic tapered chassis from Picatinny clamp up through the rounded hood (no box-on-box seam!)
+      - Wide LANDSCAPE viewing window (48mm wide x 30mm tall) with smooth rounded corners
+      - 4 machined Phillips-head screws ('+' cross-slots!) on the rear face + flush NV/brightness controls
+      - Razor-sharp 1-MOA pinpoint red-orange dot + thin 65-MOA holographic ring dead-center in the window!
     """
     mesh = bpy.data.meshes.new("cad_holo_optic")
     obj = bpy.data.objects.new("cad_holo_optic", mesh)
     bpy.context.scene.collection.objects.link(obj)
 
-    mat_body  = make_anodized_mat("holo_body",  (0.036, 0.039, 0.044, 1.0), metallic=0.72, rough=0.38)
-    mat_hood  = make_anodized_mat("holo_hood",  (0.024, 0.027, 0.032, 1.0), metallic=0.80, rough=0.32)
-    mat_screw = make_anodized_mat("holo_screw", (0.055, 0.058, 0.064, 1.0), metallic=0.88, rough=0.30)
-    mat_btn   = make_anodized_mat("holo_btn",   (0.045, 0.048, 0.054, 1.0), metallic=0.15, rough=0.72)
+    mat_body  = make_anodized_mat("holo_body",  (0.030, 0.033, 0.038, 1.0), metallic=0.76, rough=0.36)
+    mat_hood  = make_anodized_mat("holo_hood",  (0.022, 0.025, 0.029, 1.0), metallic=0.82, rough=0.30)
+    mat_screw = make_anodized_mat("holo_screw", (0.062, 0.066, 0.072, 1.0), metallic=0.90, rough=0.28)
+    mat_slot  = make_anodized_mat("holo_slot",  (0.008, 0.009, 0.011, 1.0), metallic=0.40, rough=0.80)
+    mat_btn   = make_anodized_mat("holo_btn",   (0.038, 0.041, 0.046, 1.0), metallic=0.18, rough=0.70)
 
-    # Emissive bright red-orange holographic reticle dot + thin ring (visible even in bright daylight!)
     mat_dot = bpy.data.materials.new("holo_red_dot")
     mat_dot.use_nodes = True
     nt = mat_dot.node_tree
     bsdf = nt.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = (1.0, 0.14, 0.06, 1.0)
+    bsdf.inputs["Base Color"].default_value = (1.0, 0.16, 0.05, 1.0)
     if "Emission Color" in bsdf.inputs:
-        bsdf.inputs["Emission Color"].default_value = (1.0, 0.16, 0.05, 1.0)
-        bsdf.inputs["Emission Strength"].default_value = 8.0
+        bsdf.inputs["Emission Color"].default_value = (1.0, 0.18, 0.04, 1.0)
+        bsdf.inputs["Emission Strength"].default_value = 9.0
     bsdf.inputs["Roughness"].default_value = 0.1
 
-    for m in (mat_body, mat_hood, mat_screw, mat_btn, mat_dot):
+    for m in (mat_body, mat_hood, mat_screw, mat_slot, mat_btn, mat_dot):
         obj.data.materials.append(m)
 
     bm = bmesh.new()
 
-    # 1. Picatinny clamp & lower battery housing
-    add_box(bm, 0.0, y_center + 0.012, z_rail + 0.010, 0.038, 0.090, 0.020, mat_idx=0)
-    add_box(bm, 0.0, y_center - 0.025, z_rail + 0.023, 0.041, 0.024, 0.024, mat_idx=0)
-    add_box(bm, 0.0, y_center + 0.042, z_rail + 0.018, 0.033, 0.034, 0.017, mat_idx=0)
-    add_box(bm, -0.022, y_center + 0.004, z_rail + 0.008, 0.007, 0.030, 0.012, mat_idx=2)
+    # Window geometry: WIDE LANDSCAPE (48mm wide x 30mm tall), centered at z = z_rail + 0.056 = 0.142!
+    hood_y = y_center - 0.002
+    hood_len = 0.056
+    z_win_mid = z_rail + 0.056  # 0.142 (matches engine sight.y = 0.142!)
+    win_half_w = 0.0240         # 48mm wide!
+    win_half_h = 0.0150         # 30mm tall! (1.6:1 landscape aspect!)
+    z_lo_in = z_win_mid - win_half_h  # z_rail + 0.041
+    z_hi_in = z_win_mid + win_half_h  # z_rail + 0.071
 
-    # Subtle bevel on the base housing boxes first
-    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=0.0018, segments=3, affect="EDGES", clamp_overlap=True)
-
-    # 2. True rounded-corner outer protective hood + rounded inner bezel!
-    # Window center: (0.0, y_center, z_rail + 0.056) = (0.0, 0.055, 0.142)
-    hood_y = y_center - 0.004
-    z_lo_in, z_hi_in = z_rail + 0.037, z_rail + 0.075
-    add_rounded_frame(
-        bm, hood_y, length=0.052,
-        half_w_in=0.0185, half_w_out=0.0235,
-        z_lo_in=z_lo_in - 0.002, z_hi_in=z_hi_in + 0.001,
-        z_lo_out=z_lo_in - 0.006, z_hi_out=z_hi_in + 0.006,
-        r_in=0.0075, r_out=0.0110, segs=8, mat_idx=1,
+    # 1. SINGLE UNIFIED MONOLITHIC CHASSIS:
+    #    Outer silhouette flows seamlessly from the Picatinny base (z_rail + 0.006, width 59mm)
+    #    up and around the rounded landscape hood (z_hi_in + 0.007, width 57mm)!
+    z_base_bot = z_rail + 0.006
+    z_hood_top = z_hi_in + 0.0075
+    out_pts = add_unified_housing_shell(
+        bm, hood_y - 0.5 * hood_len, hood_y + 0.5 * hood_len,
+        half_w_bot=0.0295, half_w_top=0.0285,
+        z_bot=z_base_bot, z_top=z_hood_top,
+        r_top=0.0105, r_bot=0.0050, segs=8, mat_idx=1,
     )
+    # Inner landscape window cutout (same vertex count = 4*(segs+1) so rear/front faces bridge 1-to-1 cleanly!)
+    in_pts = add_unified_housing_shell(
+        bm, hood_y - 0.5 * hood_len, hood_y + 0.5 * hood_len,
+        half_w_bot=win_half_w, half_w_top=win_half_w,
+        z_bot=z_lo_in, z_top=z_hi_in,
+        r_top=0.0065, r_bot=0.0055, segs=8, mat_idx=1,
+    )
+    n = len(out_pts)
+    y0 = hood_y - 0.5 * hood_len
+    y1 = hood_y + 0.5 * hood_len
+    v_out0 = [bm.verts.new((x, y0, z)) for (x, z) in out_pts]
+    v_out1 = [bm.verts.new((x, y1, z)) for (x, z) in out_pts]
+    v_in0  = [bm.verts.new((x, y0, z)) for (x, z) in in_pts]
+    v_in1  = [bm.verts.new((x, y1, z)) for (x, z) in in_pts]
+
+    for i in range(n):
+        j = (i + 1) % n
+        quads = [
+            (v_out0[i], v_out0[j], v_in0[j], v_in0[i]),   # unified rear face (control panel + hood bezel in one piece!)
+            (v_in1[i],  v_in1[j],  v_out1[j], v_out1[i]), # unified front face
+            (v_out0[i], v_out1[i], v_out1[j], v_out0[j]), # continuous smooth outer housing wall
+            (v_in0[j],  v_in1[j],  v_in1[i],  v_in0[i]),  # smooth inner landscape lens aperture
+        ]
+        for q in quads:
+            try:
+                f = bm.faces.new(q)
+                f.material_index = 1
+            except ValueError:
+                pass
+
+    # Subtle recessed inner lens bezel lip (depth-step inside the unified hood)
     add_rounded_frame(
-        bm, hood_y + 0.002, length=0.034,
-        half_w_in=0.0165, half_w_out=0.0190,
-        z_lo_in=z_lo_in, z_hi_in=z_hi_in,
-        z_lo_out=z_lo_in - 0.0025, z_hi_out=z_hi_in + 0.0025,
-        r_in=0.0065, r_out=0.0080, segs=8, mat_idx=0,
+        bm, hood_y + 0.004, length=0.026,
+        half_w_in=win_half_w - 0.0012, half_w_out=win_half_w + 0.0012,
+        z_lo_in=z_lo_in + 0.0010, z_hi_in=z_hi_in - 0.0010,
+        z_lo_out=z_lo_in - 0.0012, z_hi_out=z_hi_in + 0.0012,
+        r_in=0.0058, r_out=0.0068, segs=8, mat_idx=0,
     )
 
-    # 3. Flush low-profile dark anodized rear screws & subtle NV/brightness buttons
-    rear_y = y_center - 0.0372
-    for sx in (-0.0145, +0.0145):
-        for sz in (z_rail + 0.017, z_rail + 0.030):
-            add_cyl(bm, sx, rear_y, sz, 0.0026, 0.0012, axis="Y", segs=14, mat_idx=2)
-    add_cyl(bm, 0.0, rear_y, z_rail + 0.028, 0.0034, 0.0012, axis="Y", segs=14, mat_idx=3)
-    add_box(bm, -0.0065, rear_y, z_rail + 0.019, 0.0055, 0.0012, 0.0045, mat_idx=3)
-    add_box(bm, +0.0065, rear_y, z_rail + 0.019, 0.0055, 0.0012, 0.0045, mat_idx=3)
+    # Integrated forward battery compartment + low-profile Picatinny rail clamp underneath
+    add_box(bm, 0.0, y1 + 0.016, z_rail + 0.019, 0.044, 0.036, 0.022, mat_idx=0)
+    add_box(bm, 0.0, hood_y + 0.010, z_rail + 0.004, 0.044, 0.082, 0.009, mat_idx=0)
+    # Left QD clamp lever + right windage/elevation turrets
+    add_box(bm, -0.031, hood_y + 0.005, z_rail + 0.012, 0.006, 0.030, 0.012, mat_idx=2)
+    add_cyl(bm, +0.030, hood_y + 0.006, z_rail + 0.024, 0.0042, 0.004, axis="X", segs=14, mat_idx=2)
+    add_cyl(bm, +0.030, hood_y + 0.019, z_rail + 0.024, 0.0042, 0.004, axis="X", segs=14, mat_idx=2)
 
-    # Side windage/elevation dials
-    add_cyl(bm, +0.0215, y_center + 0.010, z_rail + 0.023, 0.0040, 0.004, axis="X", segs=14, mat_idx=2)
-    add_cyl(bm, +0.0215, y_center + 0.023, z_rail + 0.023, 0.0040, 0.004, axis="X", segs=14, mat_idx=2)
+    # 2. 4 MACHINED PHILLIPS-HEAD SCREWS ('+' cross-slots!) on the unified rear control face!
+    rear_y = y0
+    for sx in (-0.0205, +0.0205):
+        for sz in (z_rail + 0.0155, z_rail + 0.0335):
+            add_phillips_screw(bm, sx, rear_y, sz, r=0.0032, mat_rim=2, mat_slot=3)
 
-    # 4. Crisp glowing holographic Red-Dot + 65-MOA ring reticle dead-center in the open sight window!
-    ret_z = 0.5 * (z_lo_in + z_hi_in)  # = z_rail + 0.056 = 0.142
-    ret_y = y_center + 0.004
-    # Center pinpoint red dot (0.9mm radius)
-    add_cyl(bm, 0.0, ret_y, ret_z, 0.0009, 0.0006, axis="Y", segs=12, mat_idx=4)
-    # Thin outer holographic ring (5.5mm radius, 0.55mm thickness) + 4 subtle cardinal ticks!
-    ring_segs = 28
-    r0, r1 = 0.0050, 0.0056
+    # Flush recessed NV circle button & subtle left/right brightness control pads between the screws
+    add_cyl(bm, 0.0, rear_y - 0.0004, z_rail + 0.0305, 0.0042, 0.0009, axis="Y", segs=16, mat_idx=4)
+    add_box(bm, -0.0085, rear_y - 0.0004, z_rail + 0.0190, 0.0075, 0.0009, 0.0055, mat_idx=4)
+    add_box(bm, +0.0085, rear_y - 0.0004, z_rail + 0.0190, 0.0075, 0.0009, 0.0055, mat_idx=4)
+
+    # 3. Razor-sharp 1-MOA pinpoint red-orange dot + thin 65-MOA holographic ring dead-center in landscape window!
+    ret_z = z_win_mid
+    ret_y = hood_y + 0.004
+    # Pinpoint 1-MOA center dot (0.52mm radius — crisp, never covers the target!)
+    add_cyl(bm, 0.0, ret_y, ret_z, 0.00052, 0.0004, axis="Y", segs=12, mat_idx=5)
+    # Thin outer holographic ring (4.6mm radius, 0.42mm stroke) + 4 fine cardinal ticks
+    ring_segs = 32
+    r0, r1 = 0.0043, 0.00475
     r_v0 = [bm.verts.new((r0 * math.cos(2 * math.pi * i / ring_segs), ret_y, ret_z + r0 * math.sin(2 * math.pi * i / ring_segs))) for i in range(ring_segs)]
     r_v1 = [bm.verts.new((r1 * math.cos(2 * math.pi * i / ring_segs), ret_y, ret_z + r1 * math.sin(2 * math.pi * i / ring_segs))) for i in range(ring_segs)]
     for i in range(ring_segs):
         j = (i + 1) % ring_segs
         try:
-            f = bm.faces.new((r_v0[i], r_v1[i], r_v1[j], r_v0[j]))
-            f.material_index = 4
-            # Back face so visible from rear camera
+            f1 = bm.faces.new((r_v0[i], r_v1[i], r_v1[j], r_v0[j]))
+            f1.material_index = 5
             f2 = bm.faces.new((r_v0[j], r_v1[j], r_v1[i], r_v0[i]))
-            f2.material_index = 4
+            f2.material_index = 5
         except ValueError:
             pass
-    # 4 tiny cardinal ticks on the outer ring (top, bottom, left, right)
-    add_box(bm,  0.0,    ret_y, ret_z + 0.0064, 0.0006, 0.0004, 0.0018, mat_idx=4)
-    add_box(bm,  0.0,    ret_y, ret_z - 0.0064, 0.0006, 0.0004, 0.0018, mat_idx=4)
-    add_box(bm, -0.0064, ret_y, ret_z,          0.0018, 0.0004, 0.0006, mat_idx=4)
-    add_box(bm, +0.0064, ret_y, ret_z,          0.0018, 0.0004, 0.0006, mat_idx=4)
+    add_box(bm,  0.0,    ret_y, ret_z + 0.0054, 0.00045, 0.0003, 0.0014, mat_idx=5)
+    add_box(bm,  0.0,    ret_y, ret_z - 0.0054, 0.00045, 0.0003, 0.0014, mat_idx=5)
+    add_box(bm, -0.0054, ret_y, ret_z,          0.0014, 0.0003, 0.00045, mat_idx=5)
+    add_box(bm, +0.0054, ret_y, ret_z,          0.0014, 0.0003, 0.00045, mat_idx=5)
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(mesh)
