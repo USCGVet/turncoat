@@ -139,14 +139,22 @@ def add_phillips_screw(bm, cx, rear_y, cz, r=0.0030, mat_rim=2, mat_slot=1):
     add_box(bm, cx, rear_y - 0.00085, cz, slot_w, 0.0005, slot_l, mat_idx=mat_slot)
 
 
-def add_unified_housing_shell(bm, y0, y1, half_w_bot, half_w_top, z_bot, z_top, r_top=0.0095, r_bot=0.0045, segs=8, mat_idx=1):
-    """Build a single unified monolithic optic chassis (tapered rounded-arch profile from Picatinny base to top hood)."""
+def add_unified_housing_shell(bm, y0, y1, half_w_bot, half_w_top, z_bot, z_top,
+                              r_top=0.0085, r_bot=0.0045, top_bow=0.0040, segs=8, mat_idx=1):
+    """Build a single unified monolithic optic chassis with a gentle upward-bowed top arch!"""
     pts = []
     # Top-right rounded corner
     cx, cz = half_w_top - r_top, z_top - r_top
     for s in range(segs + 1):
         a = 0.0 + 0.5 * math.pi * (s / segs)
         pts.append((cx + r_top * math.cos(a), cz + r_top * math.sin(a)))
+    # Top arch intermediate points (smooth upward bow across top edge!)
+    x_tr = half_w_top - r_top
+    x_tl = -half_w_top + r_top
+    for s in range(1, segs):
+        u = s / segs
+        x = x_tr * (1.0 - u) + x_tl * u
+        pts.append((x, z_top))
     # Top-left rounded corner
     cx, cz = -half_w_top + r_top, z_top - r_top
     for s in range(segs + 1):
@@ -162,6 +170,19 @@ def add_unified_housing_shell(bm, y0, y1, half_w_bot, half_w_top, z_bot, z_top, 
     for s in range(segs + 1):
         a = 1.5 * math.pi + 0.5 * math.pi * (s / segs)
         pts.append((cx + r_bot * math.cos(a), cz + r_bot * math.sin(a)))
+
+    # Apply smooth parabolic upward bow to upper half of profile so top edge curves gracefully upward
+    if top_bow != 0.0:
+        z_mid = 0.5 * (z_bot + z_top)
+        hw = max(1e-4, half_w_top)
+        bowed = []
+        for (x, z) in pts:
+            if z > z_mid:
+                w_z = (z - z_mid) / max(1e-4, z_top - z_mid)
+                w_x = max(0.0, 1.0 - (x / hw) ** 2)
+                z = z + top_bow * (w_z ** 1.6) * w_x
+            bowed.append((x, z))
+        pts = bowed
     return pts
 
 
@@ -197,32 +218,31 @@ def build_cad_holo_optic(y_center=0.055, z_rail=0.086):
 
     bm = bmesh.new()
 
-    # Window geometry: WIDE LANDSCAPE (48mm wide x 30mm tall), centered at z = z_rail + 0.056 = 0.142!
+    # Window geometry: EXPANSIVE WIDE LANDSCAPE (54mm wide x 34mm tall) with slim 3.2mm sleek enclosure
+    # and a graceful upward-bowed top arch!
     hood_y = y_center - 0.002
-    hood_len = 0.056
+    hood_len = 0.052
     z_win_mid = z_rail + 0.056  # 0.142 (matches engine sight.y = 0.142!)
-    win_half_w = 0.0240         # 48mm wide!
-    win_half_h = 0.0150         # 30mm tall! (1.6:1 landscape aspect!)
-    z_lo_in = z_win_mid - win_half_h  # z_rail + 0.041
-    z_hi_in = z_win_mid + win_half_h  # z_rail + 0.071
+    win_half_w = 0.0272         # 54.4mm wide lens!
+    win_half_h = 0.0170         # 34.0mm tall lens! (1.6:1 landscape)
+    z_lo_in = z_win_mid - win_half_h  # z_rail + 0.039
+    z_hi_in = z_win_mid + win_half_h  # z_rail + 0.073
 
-    # 1. SINGLE UNIFIED MONOLITHIC CHASSIS:
-    #    Outer silhouette flows seamlessly from the Picatinny base (z_rail + 0.006, width 59mm)
-    #    up and around the rounded landscape hood (z_hi_in + 0.007, width 57mm)!
-    z_base_bot = z_rail + 0.006
-    z_hood_top = z_hi_in + 0.0075
+    # 1. SINGLE UNIFIED SLEEK MONOLITHIC CHASSIS (thin 3.2mm side/top walls, bowed upward top arch!)
+    z_base_bot = z_rail + 0.009
+    z_hood_top = z_hi_in + 0.0036
     out_pts = add_unified_housing_shell(
         bm, hood_y - 0.5 * hood_len, hood_y + 0.5 * hood_len,
-        half_w_bot=0.0295, half_w_top=0.0285,
+        half_w_bot=0.0312, half_w_top=0.0304,
         z_bot=z_base_bot, z_top=z_hood_top,
-        r_top=0.0105, r_bot=0.0050, segs=8, mat_idx=1,
+        r_top=0.0095, r_bot=0.0045, top_bow=0.0046, segs=8, mat_idx=1,
     )
-    # Inner landscape window cutout (same vertex count = 4*(segs+1) so rear/front faces bridge 1-to-1 cleanly!)
+    # Inner landscape window cutout (matching vertex count & matching upward top bow!)
     in_pts = add_unified_housing_shell(
         bm, hood_y - 0.5 * hood_len, hood_y + 0.5 * hood_len,
         half_w_bot=win_half_w, half_w_top=win_half_w,
         z_bot=z_lo_in, z_top=z_hi_in,
-        r_top=0.0065, r_bot=0.0055, segs=8, mat_idx=1,
+        r_top=0.0072, r_bot=0.0052, top_bow=0.0042, segs=8, mat_idx=1,
     )
     n = len(out_pts)
     y0 = hood_y - 0.5 * hood_len
@@ -235,7 +255,7 @@ def build_cad_holo_optic(y_center=0.055, z_rail=0.086):
     for i in range(n):
         j = (i + 1) % n
         quads = [
-            (v_out0[i], v_out0[j], v_in0[j], v_in0[i]),   # unified rear face (control panel + hood bezel in one piece!)
+            (v_out0[i], v_out0[j], v_in0[j], v_in0[i]),   # unified rear face (control panel + slim hood bezel)
             (v_in1[i],  v_in1[j],  v_out1[j], v_out1[i]), # unified front face
             (v_out0[i], v_out1[i], v_out1[j], v_out0[j]), # continuous smooth outer housing wall
             (v_in0[j],  v_in1[j],  v_in1[i],  v_in0[i]),  # smooth inner landscape lens aperture
@@ -247,33 +267,51 @@ def build_cad_holo_optic(y_center=0.055, z_rail=0.086):
             except ValueError:
                 pass
 
-    # Subtle recessed inner lens bezel lip (depth-step inside the unified hood)
-    add_rounded_frame(
-        bm, hood_y + 0.004, length=0.026,
-        half_w_in=win_half_w - 0.0012, half_w_out=win_half_w + 0.0012,
-        z_lo_in=z_lo_in + 0.0010, z_hi_in=z_hi_in - 0.0010,
-        z_lo_out=z_lo_in - 0.0012, z_hi_out=z_hi_in + 0.0012,
-        r_in=0.0058, r_out=0.0068, segs=8, mat_idx=0,
+    # Subtle recessed inner lens bezel lip matching the bowed landscape arch!
+    in_lip_out = add_unified_housing_shell(
+        bm, hood_y - 0.010, hood_y + 0.016,
+        half_w_bot=win_half_w + 0.0008, half_w_top=win_half_w + 0.0008,
+        z_bot=z_lo_in - 0.0008, z_top=z_hi_in + 0.0008,
+        r_top=0.0074, r_bot=0.0054, top_bow=0.0042, segs=8, mat_idx=0,
     )
+    in_lip_in = add_unified_housing_shell(
+        bm, hood_y - 0.010, hood_y + 0.016,
+        half_w_bot=win_half_w - 0.0009, half_w_top=win_half_w - 0.0009,
+        z_bot=z_lo_in + 0.0009, z_top=z_hi_in - 0.0009,
+        r_top=0.0068, r_bot=0.0048, top_bow=0.0042, segs=8, mat_idx=0,
+    )
+    ly0, ly1 = hood_y - 0.009, hood_y + 0.015
+    vo0 = [bm.verts.new((x, ly0, z)) for (x, z) in in_lip_out]
+    vo1 = [bm.verts.new((x, ly1, z)) for (x, z) in in_lip_out]
+    vi0 = [bm.verts.new((x, ly0, z)) for (x, z) in in_lip_in]
+    vi1 = [bm.verts.new((x, ly1, z)) for (x, z) in in_lip_in]
+    for i in range(len(in_lip_out)):
+        j = (i + 1) % len(in_lip_out)
+        for q in [(vo0[i], vo0[j], vi0[j], vi0[i]), (vi1[i], vi1[j], vo1[j], vo1[i]), (vi0[j], vi1[j], vi1[i], vi0[i])]:
+            try:
+                f = bm.faces.new(q)
+                f.material_index = 0
+            except ValueError:
+                pass
 
     # Integrated forward battery compartment + low-profile Picatinny rail clamp underneath
-    add_box(bm, 0.0, y1 + 0.016, z_rail + 0.019, 0.044, 0.036, 0.022, mat_idx=0)
-    add_box(bm, 0.0, hood_y + 0.010, z_rail + 0.004, 0.044, 0.082, 0.009, mat_idx=0)
+    add_box(bm, 0.0, y1 + 0.015, z_rail + 0.019, 0.044, 0.034, 0.020, mat_idx=0)
+    add_box(bm, 0.0, hood_y + 0.010, z_rail + 0.005, 0.044, 0.080, 0.009, mat_idx=0)
     # Left QD clamp lever + right windage/elevation turrets
-    add_box(bm, -0.031, hood_y + 0.005, z_rail + 0.012, 0.006, 0.030, 0.012, mat_idx=2)
-    add_cyl(bm, +0.030, hood_y + 0.006, z_rail + 0.024, 0.0042, 0.004, axis="X", segs=14, mat_idx=2)
-    add_cyl(bm, +0.030, hood_y + 0.019, z_rail + 0.024, 0.0042, 0.004, axis="X", segs=14, mat_idx=2)
+    add_box(bm, -0.032, hood_y + 0.005, z_rail + 0.014, 0.005, 0.028, 0.011, mat_idx=2)
+    add_cyl(bm, +0.031, hood_y + 0.006, z_rail + 0.024, 0.0038, 0.004, axis="X", segs=14, mat_idx=2)
+    add_cyl(bm, +0.031, hood_y + 0.018, z_rail + 0.024, 0.0038, 0.004, axis="X", segs=14, mat_idx=2)
 
-    # 2. 4 MACHINED PHILLIPS-HEAD SCREWS ('+' cross-slots!) on the unified rear control face!
+    # 2. 4 MACHINED PHILLIPS-HEAD SCREWS ('+' cross-slots!) on the compact rear control face!
     rear_y = y0
-    for sx in (-0.0205, +0.0205):
-        for sz in (z_rail + 0.0155, z_rail + 0.0335):
-            add_phillips_screw(bm, sx, rear_y, sz, r=0.0032, mat_rim=2, mat_slot=3)
+    for sx in (-0.0225, +0.0225):
+        for sz in (z_rail + 0.0165, z_rail + 0.0320):
+            add_phillips_screw(bm, sx, rear_y, sz, r=0.0030, mat_rim=2, mat_slot=3)
 
     # Flush recessed NV circle button & subtle left/right brightness control pads between the screws
-    add_cyl(bm, 0.0, rear_y - 0.0004, z_rail + 0.0305, 0.0042, 0.0009, axis="Y", segs=16, mat_idx=4)
-    add_box(bm, -0.0085, rear_y - 0.0004, z_rail + 0.0190, 0.0075, 0.0009, 0.0055, mat_idx=4)
-    add_box(bm, +0.0085, rear_y - 0.0004, z_rail + 0.0190, 0.0075, 0.0009, 0.0055, mat_idx=4)
+    add_cyl(bm, 0.0, rear_y - 0.0004, z_rail + 0.0295, 0.0038, 0.0008, axis="Y", segs=16, mat_idx=4)
+    add_box(bm, -0.0085, rear_y - 0.0004, z_rail + 0.0195, 0.0070, 0.0008, 0.0050, mat_idx=4)
+    add_box(bm, +0.0085, rear_y - 0.0004, z_rail + 0.0195, 0.0070, 0.0008, 0.0050, mat_idx=4)
 
     # 3. Razor-sharp 1-MOA pinpoint red-orange dot + thin 65-MOA holographic ring dead-center in landscape window!
     ret_z = z_win_mid
