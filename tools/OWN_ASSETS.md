@@ -1,8 +1,9 @@
-# Movements, hands and guns
+# Movements, hands, guns and gun sounds
 
-How the soldiers' movements, the player's arms and the seven guns were made, and how to change them. Everything here is our own work: nothing is
-measured from, traced from or taken out of another game. It needs Python 3 with numpy, scipy and Pillow, and Blender 5.2. The folder `work` is any
-empty folder outside of the repository. All commands run from the root of the repository.
+How the soldiers' movements, the player's arms, the seven guns and their sounds were made, and how to change them. Everything here is our own work:
+nothing is traced from or taken out of another game, and nothing is measured from one except the few general figures named under "Gun sounds". It needs
+Python 3 with numpy, scipy and Pillow, and Blender 5.2. The folder `work` is any empty folder outside of the repository. All commands run from the root
+of the repository.
 
 ## Guns: `tools/own_guns`
 
@@ -33,6 +34,23 @@ python arms_make.py ../.. .
 
 `python search.py ../.. pistol:front` tries many ways to lay a hand on and keeps the best one in `best.json`. The table at the top of `arms_make.py` says
 where each gun has its muzzle, its magazine, its bolt and the port that throws out the shells.
+
+## Gun sounds: `tools/own_gun_sounds`
+
+Every shot is calculated: a pressure wave, a deep thump, the body of the boom, burning gas, the clicks of the bolt, and then the bullet that leaves as a
+falling rush of air. No recording goes in. The longer the barrel, the lower and longer the sound.
+
+```
+python tools/own_gun_sounds/gun_sounds.py
+```
+
+This writes four variations for every gun into `assets/audio/own`. The game finds sounds by their file name, so a new `wep_m4a1_fire.wav` (and `_1`, `_2`,
+`_3`) is the new shot of the M4A1 without a rebuild. The table `GUNS` at the top of the script has the barrels, the whiz of the bullets and how long the
+sounds last. The sounds are dry: the game adds the echo of the surroundings.
+
+As a guide to what a loud rifle is like, a few rifles of Battlefield 3 were measured in general terms: how loud they are from moment to moment, how the
+pitches are balanced, how fast the hiss fades and roughly when the bolt clicks, averaged and rounded. The basic numbers of the script were tuned towards
+those averages, the rest was set by listening. No sound, waveform or file of that game is in the script or in the sounds.
 
 ## Movements: `tools/soldier_moves`
 
