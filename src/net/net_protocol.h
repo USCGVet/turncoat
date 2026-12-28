@@ -415,7 +415,7 @@ struct NetParticle16 {
     uint16_t size_q; // size * 100
     uint8_t  r, g, b, a;
     uint8_t  age_q;      // age_frac * 255
-    uint8_t  type;       // ParticleType
+    uint8_t  type;       // ParticleType, +128 = the flash of a gun
     uint8_t  rot_q;      // rotation mod 2pi -> [0..255]
     uint8_t  emissive_q; // clamp(emissive, 0..8) * 31
 };
@@ -983,7 +983,7 @@ inline NetParticle16 PackParticle16(const ParticleInstance& p) {
     out.b = QuantizeUnorm8(p.color.z);
     out.a = QuantizeUnorm8(p.color.w);
     out.age_q = QuantizeUnorm8(p.age_frac);
-    out.type = static_cast<uint8_t>(p.type & 0xFFu);
+    out.type = static_cast<uint8_t>((p.type & 0x7Fu) | (FlashShapeOf(p) != 0u ? 0x80u : 0u)); // guests see the same flash of a gun
     out.rot_q = QuantizeAngleU8(p.rotation);
     out.emissive_q = static_cast<uint8_t>(clamp_val(p.emissive * 31.0f, 0.0f, 255.0f));
     return out;
@@ -995,8 +995,8 @@ inline ParticleInstance UnpackParticle16(const NetParticle16& n) {
     p.size = static_cast<float>(n.size_q) * 0.01f;
     p.color = {DequantizeUnorm8(n.r), DequantizeUnorm8(n.g), DequantizeUnorm8(n.b), DequantizeUnorm8(n.a)};
     p.age_frac = DequantizeUnorm8(n.age_q);
-    p.type = n.type;
-    p.rotation = DequantizeAngleU8(n.rot_q);
+    p.type = n.type & 0x7Fu;
+    p.rotation = DequantizeAngleU8(n.rot_q) + ((n.type & 0x80u) != 0u ? kFlashMark : 0.0f);
     p.emissive = static_cast<float>(n.emissive_q) * (1.0f / 31.0f);
     return p;
 }

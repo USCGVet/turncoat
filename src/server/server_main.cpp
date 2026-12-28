@@ -111,7 +111,7 @@ void PrintUsage() {
         "  --name <title>        Server browser name (default: \"" TURNCOAT_PRODUCT_NAME " Local War\")\n"
         "  --game-root <path>    Folder of your Turncoat (default: looked for)\n"
         "  --tc-root <path>     Folder of your Turncoat (default: looked for)\n"
-        "  --tc-rules 0|1       Maps of Turncoat play by TC's rules (default 0)\n"
+        "  --tc-rules 0|1       Maps of Turncoat play by TC's rules (default 1)\n"
         "                        Both games are required. Without one of them the server ends with exit code 20.\n"
         "  --quick-respawn <0|1> TC maps: back 3 seconds after giving up (default), or 15 after going down as in TC\n"
         "  --overrule-bots <0|1> TC maps: a player gets the spy's place although a bot has it, once that one falls (default: 1)\n"
@@ -141,6 +141,7 @@ std::string TrimWhitespace(const std::string& s) {
 bool ParseArgs(int argc, char** argv, ServerCliOptions& opts) {
     opts.match.server_name = TURNCOAT_PRODUCT_NAME " Local War";
     opts.match.mod_name = "AIX2";
+    opts.match.tc_rules = true; // as in a game of one's own: else nobody who joins could dive or crawl
     opts.match.map_name = "aix_wake_island_2007";
     opts.match.mode = GameMode::Conquest;
     opts.match.bot_count = 4000;

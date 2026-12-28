@@ -1,4 +1,6 @@
 #include "turncoat_open_loader.h"
+#include "tc_soldier_moves.h"
+#include "tc_own_hands.h"
 
 #include "../ai/ai_json.h"
 #include "tc_ant_decoder.h"
@@ -121,8 +123,10 @@ Vec4 JsonVec4(const Json* obj, std::string_view key, Vec4 fallback = { 1.0f, 1.0
 #ifndef TURNCOAT_SERVER
 bool DecodeImageWic(const uint8_t* bytes, size_t size, TextureData& out, const std::string& name) {
     if (!bytes || size == 0u) return false;
-    const HRESULT com_hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    const bool com_owned = SUCCEEDED(com_hr);
+    struct Com { // goes last, when everything below has been released: a program without windows has nobody else who keeps it
+        const bool owned = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
+        ~Com() { if (owned) CoUninitialize(); }
+    } com;
 
     Microsoft::WRL::ComPtr<IWICImagingFactory> factory;
     Microsoft::WRL::ComPtr<IWICStream> stream;
@@ -153,7 +157,6 @@ bool DecodeImageWic(const uint8_t* bytes, size_t size, TextureData& out, const s
             ok = SUCCEEDED(conv->CopyPixels(nullptr, pitch, total, out.data.data()));
         }
     }
-    if (com_owned) CoUninitialize();
     return ok;
 }
 #endif
@@ -219,6 +222,7 @@ bool FindMapJson(const std::string& map_name, const std::string& assets_root, fs
 
 bool ParseLevelRulesAndInfo(const Json& root, const std::string& map_name, TcRules& rules, TcLevelInfo& info) {
     rules = TcRules{};
+    TeachTheDive(rules.movement);
     info = TcLevelInfo{};
     info.map = map_name;
     info.folder = "assets/maps/" + ToLower(map_name) + "/";
@@ -549,6 +553,7 @@ bool LoadGlbMesh(const fs::path& glb_path,
         Vec4 base_color{ 0.75f, 0.75f, 0.75f, 1.0f };
         int32_t diffuse_id = -1;
         int32_t normal_id = -1;
+        int32_t surface_id = -1;
         float roughness = 0.8f;
         float metallic = 0.0f;
         bool double_sided = false;
@@ -566,6 +571,10 @@ bool LoadGlbMesh(const fs::path& glb_path,
                 if (const Json* bt = pbr->Find("baseColorTexture"); bt && bt->kind == Json::Kind::Object) {
                     const int ti = JsonInt(bt, "index", -1);
                     if (ti >= 0 && static_cast<size_t>(ti) < gltf_tex_to_id.size()) mi.diffuse_id = gltf_tex_to_id[static_cast<size_t>(ti)];
+                }
+                if (const Json* st = pbr->Find("metallicRoughnessTexture"); st && st->kind == Json::Kind::Object) {
+                    const int ti = JsonInt(st, "index", -1);
+                    if (ti >= 0 && static_cast<size_t>(ti) < gltf_tex_to_id.size()) mi.surface_id = gltf_tex_to_id[static_cast<size_t>(ti)];
                 }
             }
             if (const Json* nt = m.Find("normalTexture"); nt && nt->kind == Json::Kind::Object) {
@@ -812,6 +821,17 @@ bool LoadGlbMesh(const fs::path& glb_path,
                 sm.roughness_scale = mi.roughness;
                 sm.metallic_scale = mi.metallic;
                 sm.double_sided = mi.double_sided;
+                if (mi.name == "own_gun") {             // our own guns, see tools/own_guns
+                    sm.specular_tex_id = mi.surface_id;
+                    sm.material_class = MaterialClass::OwnPictures;
+                } else if (mi.name == "own_glass") {    // of their sights: a real one, which needs no dot painted onto it
+                    sm.is_optic_glass = true;
+                    sm.material_class = MaterialClass::OpticGlass;
+                } else if (mi.name == "own_mark" || mi.name == "own_dot") {     // what one aims with there: hangs in the distance, wherever
+                    sm.alpha_blend = true;                                      // the glass is. A ring with a dot, or the dot alone
+                    sm.material_class = MaterialClass::SightMark;
+                    sm.base_color.w = mi.name == "own_dot" ? 3.0f : 2.0f;
+                }
             }
             out_mesh.submeshes.push_back(std::move(sm));
         }
@@ -1031,14 +1051,67 @@ bool LoadOpenLevel(const LoadLevelOptions& opts, LoadedLevel& out_level, std::st
         };
         static constexpr WeaponKitSpec kSpecs[5] = {
             { "models/weapons/fp_assault.glb",  {  0.000f, 0.142f,  0.055f },  0.015f, true  },
-            { "models/weapons/fp_support.glb",  {  0.000f, 0.132f, -0.050f }, -0.050f, true  },
-            { "models/weapons/fp_antitank.glb", { -0.055f, 0.120f,  0.000f },  0.000f, true  },
+            { "models/weapons/fp_support.glb",  {  0.019f, 0.172f, -0.050f }, -0.080f, true  }, // over its telescope, which has no glass
+            { "models/weapons/fp_antitank.glb", {  0.004f, 0.188f, -0.100f }, -0.130f, true  }, // through both rings on top
             { "models/weapons/fp_sniper.glb",   {  0.000f, 0.145f, -0.060f }, -0.060f, true  },
-            { "models/weapons/fp_medic.glb",    {  0.000f, 0.138f, -0.040f }, -0.040f, false },
+            { "models/weapons/fp_medic.glb",    { -0.006f, 0.170f, -0.040f }, -0.040f, false },
+        };
+        // Our own guns (tools/own_guns), each in the place of the older one: what one aims along, and where that ends next to the eye
+        struct OwnGunSpec {
+            const char* name;
+            Vec3 sight;
+            float rear_z;
+            bool optic;
+        };
+        static constexpr OwnGunSpec kOwn[kOwnGuns] = {
+            { "assault",  { 0.0f, 0.1075f,  0.0740f },  0.0400f, true  },
+            { "support",  { 0.0f, 0.0990f, -0.0360f }, -0.0400f, false },
+            { "antitank", { 0.0f, 0.1075f,  0.0490f },  0.0490f, true  },
+            { "sniper",   { 0.0f, 0.1075f, -0.1000f }, -0.1000f, true  },
+            { "medic",    { 0.0f, 0.1010f, -0.0380f }, -0.0420f, false },
+            { "pistol",   { 0.0f, 0.0586f, -0.0300f }, -0.0340f, false },
+            { "launcher", { -0.0920f, 0.0740f, 0.1100f }, 0.1100f, true },
         };
         const fs::path assets_dir = ResolveAssetsRoot(opts.game_root);
+        const auto load_own_gun = [&](size_t k) {
+            const std::string base = std::string("models/weapons/own_") + kOwn[k].name;
+            const fs::path near_path = assets_dir / (base + ".glb"), far_path = assets_dir / (base + "_far.glb");
+            std::error_code ec;
+            std::string err;
+            LoadedMesh held, carried;
+            if (!fs::exists(near_path, ec) || !fs::exists(far_path, ec)) return false;
+            if (!LoadGlbMesh(near_path, held, out_level.textures, opts.load_static_meshes, &err) || !BindOwnGun(held)) return false;
+            if (!LoadGlbMesh(far_path, carried, out_level.textures, opts.load_static_meshes, &err)) return false;
+            carried.has_skinning = false;       // seen from outside it is all one piece
+            carried.skin_vertices.clear();
+            carried.skeleton_name.clear();
+            held.name = base;
+            carried.name = base + "_far";
+            for (LoadedMesh* m : { &held, &carried }) {
+                m->is_procedural_fallback = false;
+                m->has_explicit_sight = true;
+                m->fp_sight_anchor = kOwn[k].sight;
+                m->fp_sight_rear_z = kOwn[k].rear_z;
+                m->fp_has_optic_lens = kOwn[k].optic;
+            }
+            if (k == kOwnPistol || k == kOwnLauncher) {
+                const size_t tube = static_cast<size_t>(KitGadgetId::AtLauncher);
+                (k == kOwnPistol ? out_level.fp_sidearm_ant_mesh : out_level.fp_gadget_ant_meshes[tube]) = std::move(held);
+                (k == kOwnPistol ? out_level.tp_sidearm_mesh : out_level.gadget_meshes[tube]) = std::move(carried);
+                return true;
+            }
+            out_level.fp_weapon_meshes[k] = std::move(held);
+            out_level.tp_weapon_meshes_t1[k] = carried;
+            out_level.tp_weapon_meshes_t2[k] = std::move(carried);
+            return true;
+        };
+        if (HasOwnHands()) for (const size_t k : { kOwnPistol, kOwnLauncher }) load_own_gun(k);
         size_t loaded_weapons = 0;
         for (size_t k = 0; k < 5u; ++k) {
+            if (load_own_gun(k)) {
+                ++loaded_weapons;
+                continue;
+            }
             const fs::path wpath = assets_dir / kSpecs[k].file;
             std::error_code ec;
             if (!fs::exists(wpath, ec)) continue;
@@ -1051,7 +1124,27 @@ bool LoadOpenLevel(const LoadLevelOptions& opts, LoadedLevel& out_level, std::st
                 wm.fp_sight_anchor = kSpecs[k].sight;
                 wm.fp_sight_rear_z = kSpecs[k].rear_z;
                 wm.fp_has_optic_lens = kSpecs[k].optic;
+                if (k == 1u || k == 2u) {
+                    // These two were modelled the other way round, with their muzzles towards the shoulder. Mirrored, so that the belt
+                    // comes from the left.
+                    for (auto& v : wm.vertices) {
+                        v.pos.z = -v.pos.z;
+                        v.normal.z = -v.normal.z;
+                        v.tangent = { v.tangent.x, v.tangent.y, -v.tangent.z, -v.tangent.w };
+                    }
+                    for (size_t t = 0; t + 2u < wm.indices.size(); t += 3u) std::swap(wm.indices[t + 1u], wm.indices[t + 2u]);
+                    wm.bounds = AABB{};
+                    for (const auto& v : wm.vertices) wm.bounds.expand(v.pos);
+                }
                 out_level.fp_weapon_meshes[k] = wm;
+                if (k == 1u) { // the player's own hands do not move along a gun: its grip and its handguard go where they are
+                    constexpr float kToHands = 0.27f;
+                    LoadedMesh& own = out_level.fp_weapon_meshes[k];
+                    for (auto& v : own.vertices) v.pos.z += kToHands;
+                    own.bounds.min_pt.z += kToHands;
+                    own.bounds.max_pt.z += kToHands;
+                }
+                LoosenMagazine(out_level.fp_weapon_meshes[k], k);
                 out_level.tp_weapon_meshes_t1[k] = wm;
                 out_level.tp_weapon_meshes_t2[k] = std::move(wm);
                 ++loaded_weapons;
@@ -1061,8 +1154,25 @@ bool LoadOpenLevel(const LoadLevelOptions& opts, LoadedLevel& out_level, std::st
             std::printf("[Turncoat] Loaded %zu/5 open weapon .glb kits\n", loaded_weapons);
         }
 
+        // The player's own arms: those with elbows and fingers, which hold each gun as it wants to be held
+        const auto load_own_arms = [&](const char* file, const char* name, LoadedMesh& out) {
+            const fs::path path = assets_dir / file;
+            std::error_code ec;
+            std::string err;
+            LoadedMesh arms;
+            if (!HasOwnHands() || !fs::exists(path, ec) || !LoadGlbMesh(path, arms, out_level.textures, opts.load_static_meshes, &err)) return false;
+            if (!BindOwnArms(arms)) return false;
+            arms.name = name;
+            arms.is_procedural_fallback = false;
+            out = std::move(arms);
+            return true;
+        };
+        const bool own_arms = load_own_arms("models/weapons/own_arms_t1.glb", "own_arms_t1", out_level.fp_arms_mesh_t1) &&
+                              load_own_arms("models/weapons/own_arms_t2.glb", "own_arms_t2", out_level.fp_arms_mesh_t2);
+
         // Load original CC0 MPFB2 1P gloved tactical arms/hands (T1 Coalition & T2 OPFOR) if present
-        {
+        if (!own_arms) {
+            out_level.fp_arms_mesh_t1 = LoadedMesh{};
             const fs::path a1 = assets_dir / "models/weapons/fp_arms_t1.glb";
             const fs::path a2 = assets_dir / "models/weapons/fp_arms_t2.glb";
             std::error_code aec;
@@ -1139,6 +1249,7 @@ bool LoadOpenLevel(const LoadLevelOptions& opts, LoadedLevel& out_level, std::st
                 m.skeleton_name = open_skel.name;
                 m.inv_bind_poses_are_lh = true;
                 m.is_x_mirrored_lh = false;
+                FitSoldierArms(m); // the arms of the models hang in another way than those of the skeleton
             }
         };
 

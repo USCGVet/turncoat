@@ -1726,6 +1726,8 @@ struct Dx11Renderer::Impl {
     float ads_blend = 0.0f;
     float swim_stow_blend = 0.0f;
     float fp_ready_blend = 0.0f;
+    float own_flash_left = 0.0f; // of the last shot
+    uint32_t own_flash = 0u;     // the number of its shape
 
     struct FirstPersonPoseCache {
         bool active = false;
@@ -4833,7 +4835,6 @@ struct Dx11Renderer::Impl {
                     ++at_cnt;
                 } else if (wtype == 3u) {
                     if (has_knife_gadget) ++knife_cnt;
-                    else if (has_sidearm) ++side_cnt;
                 } else if (wtype == 1u && has_sidearm) {
                     ++side_cnt;
                 } else if (wtype == 0u && kit_idx == static_cast<uint32_t>(KitId::AntiTank) && has_carb[team_idx]) {
@@ -4961,8 +4962,9 @@ struct Dx11Renderer::Impl {
                     dst_slot = at_cursor++;
                     held = &gadget_meshes[static_cast<size_t>(KitGadgetId::AtLauncher)];
                 } else if (wtype == 3u) {
-                    dst_slot = has_knife_gadget ? knife_cursor++ : side_cursor++;
-                    held = has_knife_gadget ? &gadget_meshes[static_cast<size_t>(KitGadgetId::Knife)] : &tp_sidearm_mesh;
+                    if (!has_knife_gadget) continue; // better nothing than a pistol which slashes
+                    dst_slot = knife_cursor++;
+                    held = &gadget_meshes[static_cast<size_t>(KitGadgetId::Knife)];
                 } else if (wtype == 1u && has_sidearm) {
                     dst_slot = side_cursor++;
                     held = &tp_sidearm_mesh;
@@ -5022,6 +5024,8 @@ struct Dx11Renderer::Impl {
     void ComputeFirstPersonWeaponPose(const RenderFrameData& frame) {
         fp_pose = FirstPersonPoseCache{};
         const float aspect = static_cast<float>(width) / static_cast<float>(std::max(1u, height));
+        if (frame.hud.muzzle_flash_timer > own_flash_left + 1.0e-4f) own_flash = (own_flash * 37u + 11u) & 255u; // comes by all 256
+        own_flash_left = frame.hud.muzzle_flash_timer;
 
         if (frame.screen != AppScreen::Playing || !frame.hud.player_alive ||
             frame.hud.in_vehicle_idx >= 0 || frame.hud.free_cam || frame.outside.on ||
@@ -5056,7 +5060,7 @@ struct Dx11Renderer::Impl {
         }
 
         // Sprint 9 + 64: Hide 3D 1P rifle mesh during 8x Sniper Scope ADS so it never clips across the 2D scope lens
-        if (slot == 0u && frame.hud.ads_active && !frame.hud.swimming &&
+        if (frame.own_gun_moves ? frame.through_scope : slot == 0u && frame.hud.ads_active && !frame.hud.swimming &&
             (eff_optic == OpticAttachment::RifleScope8x ||
              frame.hud.weapon_idx == 3 ||
              (frame.hud.kit == KitId::Sniper && !optic_valid))) {
@@ -5270,8 +5274,8 @@ struct Dx11Renderer::Impl {
 
         Vec3 ofs = lerp(hip_ofs, ads_ofs, ads_blend);
         const float sway_damp = 1.0f - ads_blend * 0.88f;
-        const float move_bob = clamp_val(frame.hud.move_speed_norm, 0.0f, 1.0f);
-        const float bob = frame.hud.weapon_bob;
+        const float move_bob = frame.own_gun_moves ? 0.0f : clamp_val(frame.hud.move_speed_norm, 0.0f, 1.0f);
+        const float bob = frame.own_gun_moves ? 0.0f : frame.hud.weapon_bob;
         const float breath_damp = sway_damp * (1.0f - ads_blend * 0.75f);
         ofs.x += std::sin(bob) * 0.014f * move_bob * sway_damp + std::sin(frame.time_sec * 1.4f) * 0.0020f * breath_damp;
         ofs.y += (std::abs(std::cos(bob)) - 1.0f) * 0.011f * move_bob * sway_damp + std::cos(frame.time_sec * 1.9f) * 0.0016f * breath_damp;
@@ -5367,6 +5371,7 @@ struct Dx11Renderer::Impl {
         cam_to_world.m[3][0] = frame.camera_pos.x;   cam_to_world.m[3][1] = frame.camera_pos.y;   cam_to_world.m[3][2] = frame.camera_pos.z;
 
         Mat4 gun_local = Mat4::rotation_z(roll_sway) * Mat4::rotation_x(pitch_kick) * Mat4::rotation_y(yaw_reload) * Mat4::translation(ofs);
+        if (frame.own_gun_moves) gun_local = gun_local * frame.gun_moves;
         Mat4 gun_world = gun_local * cam_to_world;
 
         fp_pose.fp_weapon_world = gun_world;
@@ -5396,9 +5401,9 @@ struct Dx11Renderer::Impl {
             fp_pose.fp_parts[fp_pose.fp_part_count++] = under_mesh;
         }
 
-        fp_pose.show_muzzle = (slot <= 1u && !is_reloading && !frame.hud.swimming && swim_stow_blend < 0.25f && frame.hud.muzzle_flash_timer > 0.001f);
+        fp_pose.show_muzzle = (!frame.own_gun_moves && slot <= 1u && !is_reloading && !frame.hud.swimming && swim_stow_blend < 0.25f && frame.hud.muzzle_flash_timer > 0.001f);
         if (fp_pose.show_muzzle) {
-            float spin = frame.time_sec * 47.0f;
+            const float spin = static_cast<float>(own_flash) * 2.399963f;
             float base_mf_scale = 0.72f + saturate(frame.hud.muzzle_flash_timer * 14.0f) * 0.45f;
             if (slot == 0u && frame.hud.weapon_suppressed) base_mf_scale *= 0.28f;
             const bool in_ads = (ads_blend > 0.25f);
@@ -5416,6 +5421,7 @@ struct Dx11Renderer::Impl {
             Mat4 mf_local = Mat4::scale(mf_scale) * Mat4::rotation_z(spin) * Mat4::translation({0.0f, mf_y, barrel_tip_z}) * gun_local;
             fp_pose.mf_world = mf_local * cam_to_world;
             fp_pose.mf_tint = mf_col;
+            fp_pose.mf_tint.w = 1.0f + static_cast<float>(own_flash);
         }
         fp_pose.active = true;
     }
@@ -5528,23 +5534,7 @@ struct Dx11Renderer::Impl {
             }
         }
 
-        // Draw Tapered Fiery Amber-Orange 1P Muzzle Flash at barrel tip (flags=9: soft radial+axial flame burst!)
-        if (fp_pose.show_muzzle && fp_muzzle_flash_mesh.valid()) {
-            const float bf[4] = {0, 0, 0, 0};
-            ctx->OMSetBlendState(bs_additive.Get(), bf, 0xFFFFFFFF);
-            ctx->OMSetDepthStencilState(dss_read_only.Get(), 0);
-            ctx->RSSetState(rs_no_cull.Get());
-            UpdateObjectCB(Mat4::identity(), {1.0f, 1.0f, 1.0f, 1.0f}, 0.1f, 0.0f, 0.0f, 9.0f);
-            ID3D11ShaderResourceView* w_srv = white_srv.Get();
-            ctx->PSSetShaderResources(0, 1, &w_srv);
-
-            ID3D11Buffer* vbs[3] = {fp_muzzle_flash_mesh.vb.Get(), fp_inst_vb.Get(), dummy_skin_vb.Get()};
-            UINT strides[3] = {sizeof(MeshVertex), sizeof(StaticInstanceGPU), 0u};
-            UINT offsets[3] = {0, 5u * static_cast<UINT>(sizeof(StaticInstanceGPU)), 0};
-            ctx->IASetVertexBuffers(0, 3, vbs, strides, offsets);
-            ctx->IASetIndexBuffer(fp_muzzle_flash_mesh.ib.Get(), DXGI_FORMAT_R32_UINT, 0);
-            ctx->DrawIndexedInstanced(fp_muzzle_flash_mesh.index_count, 1, 0, 0, 0);
-        }
+        DrawOwnMuzzleFlash();
 
         // Restore base world FrameCB
         {
@@ -5554,6 +5544,25 @@ struct Dx11Renderer::Impl {
                 ctx->Unmap(frame_cb.Get(), 0);
             }
         }
+    }
+
+    // Tapered Fiery Amber-Orange 1P Muzzle Flash at barrel tip (flags=9: soft radial+axial flame burst!): the sixth in fp_inst_vb
+    void DrawOwnMuzzleFlash() {
+        if (!fp_pose.show_muzzle || !fp_muzzle_flash_mesh.valid()) return;
+        const float bf[4] = {0, 0, 0, 0};
+        ctx->OMSetBlendState(bs_additive.Get(), bf, 0xFFFFFFFF);
+        ctx->OMSetDepthStencilState(dss_read_only.Get(), 0);
+        ctx->RSSetState(rs_no_cull.Get());
+        UpdateObjectCB(Mat4::identity(), {1.0f, 1.0f, 1.0f, 1.0f}, 0.1f, 0.0f, 0.0f, 9.0f);
+        ID3D11ShaderResourceView* w_srv = white_srv.Get();
+        ctx->PSSetShaderResources(0, 1, &w_srv);
+
+        ID3D11Buffer* vbs[3] = {fp_muzzle_flash_mesh.vb.Get(), fp_inst_vb.Get(), dummy_skin_vb.Get()};
+        UINT strides[3] = {sizeof(MeshVertex), sizeof(StaticInstanceGPU), 0u};
+        UINT offsets[3] = {0, 5u * static_cast<UINT>(sizeof(StaticInstanceGPU)), 0};
+        ctx->IASetVertexBuffers(0, 3, vbs, strides, offsets);
+        ctx->IASetIndexBuffer(fp_muzzle_flash_mesh.ib.Get(), DXGI_FORMAT_R32_UINT, 0);
+        ctx->DrawIndexedInstanced(fp_muzzle_flash_mesh.index_count, 1, 0, 0, 0);
     }
 
     // Sprint 13: Real 1P 3D Interior Cockpit Render Pass (tight close-range projection near=0.04..far=40m)
@@ -5737,7 +5746,6 @@ struct Dx11Renderer::Impl {
                                  sd.palette_offset, sd.bone_count, false);
         }
         UseTexturesOf(nullptr);
-
         {
             D3D11_MAPPED_SUBRESOURCE m{};
             if (SUCCEEDED(ctx->Map(frame_cb.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) {
@@ -5923,7 +5931,7 @@ struct Dx11Renderer::Impl {
             const float cutoff = ((mode == MeshPassMode::Road || (!is_translucent && !is_decal)) && !is_gunmetal_pass && sm.alpha_test) ? 0.35f : 0.0f;
             const float eff_opaque_flags = held_cutout || (opaque_flags < 0.1f && cutoff > 0.05f && sm.is_rigid_cutout) ? 0.25f
                 : opaque_flags < 0.1f && cutoff > 0.05f && tc.Active() ? 0.12f : opaque_flags;
-            const float flags = (mode == MeshPassMode::Road) ? 0.0f : (is_rotor ? 2.0f : (sm.is_optic_glass ? (own_reticle ? 13.0f : 8.0f)
+            const float flags = (mode == MeshPassMode::Road) ? 0.0f : (is_rotor ? 2.0f : (sm.is_optic_glass ? (own_reticle || sm.material_class == MaterialClass::OpticGlass ? 13.0f : 8.0f)
                 : (sm.material_class == MaterialClass::SightMark ? 12.0f : (sm.alpha_blend ? 3.0f : eff_opaque_flags))));
             Vec4 obj_tint = sm.base_color;
             if (flags > 3.5f && flags < 5.5f) {
@@ -6813,7 +6821,7 @@ struct Dx11Renderer::Impl {
                 const bool heavy_cannon = (p.size >= 1.15f);
                 rad = heavy_cannon ? clamp_val(18.0f + p.size * 3.0f, 18.0f, 28.0f) : 13.0f;
                 col = heavy_cannon ? Vec3{1.0f, 0.66f, 0.24f} : Vec3{1.0f, 0.74f, 0.30f};
-                inten = age_env * (heavy_cannon ? 3.4f : 2.15f);
+                inten = age_env * (heavy_cannon ? 3.4f : 2.15f) * FlashGlowOf(FlashShapeOf(p));
                 prio = heavy_cannon ? 2.6f : 1.45f;
                 merge_dist_sq = 4.5f * 4.5f;
             } else {
@@ -7700,7 +7708,8 @@ void Dx11Renderer::Render(const RenderFrameData& frame) {
             const Mat4 inst_world = (sd.is_1p_overlay && sd.slot != SkinnedMeshSlot::LevelMesh)
                 ? (sd.world * cam_to_world) : sd.world;
             if (sd.is_1p_overlay && !has_skinned_fp_weapon_world &&
-                (sd.slot == SkinnedMeshSlot::FpWeapon || sd.slot == SkinnedMeshSlot::ExtraWeapon || sd.slot == SkinnedMeshSlot::HeldItem)) {
+                (sd.slot == SkinnedMeshSlot::FpWeapon || sd.slot == SkinnedMeshSlot::ExtraWeapon || sd.slot == SkinnedMeshSlot::HeldItem ||
+                 (frame.own_gun_moves && (sd.slot == SkinnedMeshSlot::FpSidearm || sd.slot == SkinnedMeshSlot::FpGadget)))) {
                 skinned_fp_weapon_world = sd.has_weapon_root_cam
                     ? (sd.weapon_root_cam * cam_to_world)
                     : inst_world;
@@ -8167,12 +8176,7 @@ void Dx11Renderer::Render(const RenderFrameData& frame) {
                         const float dist = length(p.pos - frame.camera_pos);
                         if (in_sniper_scope && dist < 4.0f) continue;
                         if (in_inf_ads && dist < 2.6f) {
-                            p.color.w *= 0.28f;
-                            p.emissive = std::min(p.emissive, 1.25f);
-                            p.size = std::min(p.size, 0.16f);
-                            p.color.x = std::min(p.color.x, 1.0f);
-                            p.color.y = std::min(p.color.y, 0.56f);
-                            p.color.z = std::min(p.color.z, 0.16f);
+                            DimFlash(p);
                         } else if (in_vehicle_cam && dist < 5.0f) {
                             p.color.w *= clamp_val((dist - 0.7f) / 4.3f, 0.14f, 0.65f);
                             p.emissive = std::min(p.emissive, 1.65f);

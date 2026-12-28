@@ -482,6 +482,7 @@ struct SoldierAntState {
     // What is in their hands
     TcHold hold = TcHold::Rifle;
     uint8_t weapon = 255u;      // number of the weapon, 255 = not known
+    uint8_t gun = 255u;         // what one sees in their hands: the gun of this kit (KitId), 254 a knife or nothing, 255 = not known
     uint8_t under_barrel = 0u;  // 1 foregrip, 2 M320, 3 M26
     bool aiming = false;        // they look over the sights
     // How long it has been going on (s), below 0 = it does not
@@ -605,6 +606,10 @@ struct TcPoseBlend {
     float stop_time = -1.0f, feet_age = -1.0f;          // of the last picture; s since the feet began to settle, below 0: they do not
     std::array<Vec3, 2> feet{};                         // where they were then,
     size_t first_foot = 0u;                             // and which of them goes first
+    // Turncoat's own movements (tc_soldier_moves.h): how much each hand is on the gun, now and before this; where it was on it
+    std::array<float, 2> on{}, on_was{};
+    std::array<BoneTrs, 2> hand_was{};
+    float landed = -1.0f;                               // s since they came down from a jump
 };
 // Something new in the hands was nowhere before: it goes along with the right one
 void CarryPoseOver(TcPoseBlend& blend, const TcSoldierAnimBank& bank, const TcSkeleton& skel_3p, const SoldierAntState& state, std::vector<BoneTrs>& pose, uint32_t kind, float dt);

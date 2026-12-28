@@ -274,6 +274,8 @@ public:
     // TC maps: what there is to see near the camera and only matters for the picture (lamps on guns, steps). Once the camera
     // of the frame stands where it is to stand
     void LookAround(RenderFrameData& io_frame) const;
+    // The closest thing of the level between two points, soldiers and vehicles aside: for what only the picture knows
+    bool Touches(const Vec3& from, const Vec3& to, Vec3& out_at, Vec3& out_normal) const;
 
     // M5b: Simulation environment & read-only telemetry queries for deterministic testing
     struct WakePathingTelemetry {

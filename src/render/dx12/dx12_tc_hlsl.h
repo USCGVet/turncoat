@@ -3,6 +3,7 @@
 // dx12_hlsl_sm66.h while a level with its own look is shown. Order in the source: look, common, this.
 
 #include "../tc_look_hlsl.h"
+#include "../tc_flash_hlsl.h"
 #include "../tc_post.h"
 #include "../tc_post_hlsl.h"
 #include "../vehicle_soot_hlsl.h"
@@ -14,7 +15,7 @@ namespace turncoat::render::dx12::shaders {
 
 // Goes before every shader of the renderer: all of them may ask B3On()
 inline std::string CommonWithLook() {
-    return std::string("#define B3_DX12 1\n") + render::tchlsl::kTcLookHLSL + "\n" + render::kVehicleSootHLSL + kDx12CommonHLSL + "\n";
+    return std::string("#define B3_DX12 1\n") + render::tchlsl::kTcLookHLSL + "\n" + render::kVehicleSootHLSL + render::kMuzzleFlashHLSL + kDx12CommonHLSL + "\n";
 }
 
 // Guns and what else is carried on TC maps; goes after kDx12GeometryHLSL and kTcGunHLSL. p3 = table of the paints, f0.x = which

@@ -20,6 +20,8 @@
 #include "../core/tc_ui_names.h"
 #include "../core/holiday.h"
 #include "tc_career.h"
+#include "tc_gun_moves.h"
+#include "tc_own_view.h"
 #include "tc_seat.h"
 #include "tc_thinkers.h"
 #include "map_spots.h"
@@ -2405,6 +2407,10 @@ struct WarSimulation::Impl {
 
     // M4 F8/F9/F10: 1P gloved arms + ANT-ready weapon/gadget IBPs & bone maps
     bool has_fp_arms_[2] = { false, false };
+    // Arms that hold each gun by themselves (assets/tc_own_hands.h), and what of a gun they have to know
+    struct OwnGunFacts { bool there = false, loose = false; Vec3 sight{}; float sight_rear_z = 0.0f; };
+    bool own_arms_there_ = false;
+    std::array<OwnGunFacts, assets::kOwnGuns> own_guns_{};
     std::vector<Mat4> fp_arms_ibp_[2];
     std::vector<uint32_t> fp_arms_bmap_[2];
     bool has_fp_wep_ant_[5] = {};
@@ -2622,6 +2628,9 @@ struct WarSimulation::Impl {
     bool hands_in_view() const;
     KitGadgetId gadget_in_hand(const KitLoadoutSelection& sel) const;
     const Mat4* move_hands(float dt_sec) const;
+    const Mat4* move_own_gun(float dt_sec) const;
+    void push_own_hands(RenderFrameData& out, size_t arm_idx) const;
+    void pin_own_flash(RenderFrameData& f) const;
     bool pose_held_item(float dt_sec, const KitLoadoutSelection& sel, KitGadgetId gadget) const;
     bool populate_held_item(RenderFrameData& out_frame, float dt_sec, const KitLoadoutSelection& sel, size_t arm_idx) const;
     void tc_tell_hands(RenderFrameData& f) const;  // to the program of the one who plays on this server ...
@@ -4415,6 +4424,12 @@ bool WarSimulation::Impl::init(const LoadedLevel& level, const SimConfig& cfg) {
         }
         fp_ant_mount_anchors_[k] = level.fp_ant_mount_anchors[k];
     }
+    for (size_t k = 0u; k < own_guns_.size(); ++k) {
+        const LoadedMesh& own = k == assets::kOwnPistol ? level.fp_sidearm_ant_mesh
+                              : k == assets::kOwnLauncher ? level.fp_gadget_ant_meshes[static_cast<size_t>(KitGadgetId::AtLauncher)] : level.fp_weapon_meshes[k];
+        own_guns_[k] = { own.valid(), own.skinning_valid(), own.fp_sight_anchor, own.fp_sight_rear_z };
+    }
+    own_arms_there_ = level.fp_arms_mesh_t1.skeleton_name == assets::kOwnArms && level.fp_arms_mesh_t2.skeleton_name == assets::kOwnArms;
     has_fp_sidearm_ant_ = level.fp_sidearm_ant_mesh.skinning_valid();
     if (has_fp_sidearm_ant_) {
         fp_sidearm_ibp_ = level.fp_sidearm_ant_mesh.inv_bind_poses;
@@ -20570,6 +20585,12 @@ void WarSimulation::Impl::update_remote_bodies(const RenderFrameData& frame, flo
     else run(0u, 0u, n);
 }
 
+// What one sees in the hands of a soldier, as SoldierAntState::gun has it
+static uint8_t gun_seen(uint32_t kit, uint32_t held_item) {
+    if (held_item == 3u) return 254u;
+    return static_cast<uint8_t>(held_item == 1u ? assets::kOwnPistol : held_item == 2u ? assets::kOwnLauncher : std::min<size_t>(kit, 4u));
+}
+
 // What a soldier is doing, for the TC animations. `as_alive`: the last living pose of one who has just been killed.
 assets::SoldierAntState WarSimulation::Impl::soldier_pose_state(uint32_t ai, float at_time, bool as_alive) const {
     assets::SoldierAntState st{};
@@ -20604,6 +20625,7 @@ assets::SoldierAntState WarSimulation::Impl::soldier_pose_state(uint32_t ai, flo
     st.hit_reaction_timer = as_alive ? 0.0f : army_.hit_flash_timer[ai];
     st.hit_dir_quad = static_cast<uint8_t>(army_.death_dir_mode[ai] & 3u);
     st.aim_pitch_rad = army_.pitch[ai];
+    st.gun = gun_seen(army_.kit_id[ai], is_alive ? soldier_held_item(static_cast<KitId>(army_.kit_id[ai]), static_cast<KitEquipSlot>(army_.active_slot[ai]), army_.melee_age[ai], st.stance == 2u) : 0u);
     if (rules_ && is_alive) tc_show_looks(ai, st);
     if (rules_ && (tc_[ai].act != 0u || tc_[ai].helped != 0u)) tc_pose_in_scene(ai, st);
     if (rules_ && is_alive && !as_alive) tc_pose_at_post(ai, st);
@@ -20618,6 +20640,7 @@ assets::SoldierAntState WarSimulation::Impl::soldier_pose_state(uint32_t ai, flo
 assets::SoldierAntState WarSimulation::Impl::player_pose_state(bool as_alive) const {
     assets::SoldierAntState st{};
     st.stance = player_.death_was_prone || (player_.player_alive && player_.prone) ? 2u : ((as_alive && player_.crouched) ? 1u : 0u);
+    st.gun = gun_seen(static_cast<uint32_t>(player_.kit), soldier_held_item(player_.kit, player_.active_slot));
     st.anim_time = time_sec_ * 0.35f;
     if (!as_alive) {
         st.dead = true;
@@ -20699,14 +20722,16 @@ void WarSimulation::Impl::populate_downed_player(RenderFrameData& out_frame) con
         if (face) assets::PoseTcFace(shared_ant_->bank, *face, looks, out_frame.time_sec, nullptr, 0.0f, pose);
         assets::BuildSkinningPalette(shared_ant_->skel_3p, pose, mesh.inv_bind_poses, mesh.bone_map, palette);
         const Vec3 at = out_frame.player_downed_pos;
-        const Mat4 to_world = Mat4::rotation_y(-out_frame.player_downed_yaw) * Mat4::translation({ -at.x, at.y, at.z });
-        const Mat4 bone = assets::ComputeSkeletonBoneModelTransform(shared_ant_->skel_3p, pose, shared_ant_->skel_3p.find_bone("Head")) * to_world;
-        head = rag::mirror({ bone.m[3][0], bone.m[3][1], bone.m[3][2] });
+        const bool open = shared_ant_->skel_3p.name == "tc_mpfb2_54"; // Turncoat's own skeleton is not mirrored
+        const Mat4 to_world = open ? Mat4::rotation_y(out_frame.player_downed_yaw) * Mat4::translation(at)
+                                   : Mat4::rotation_y(-out_frame.player_downed_yaw) * Mat4::translation({ -at.x, at.y, at.z });
+        const Mat4 bone = assets::ComputeSkeletonBoneModelTransform(shared_ant_->skel_3p, pose, shared_ant_->skel_3p.find_bone(open ? "head" : "Head")) * to_world;
+        head = open ? bone.translation_part() : rag::mirror({ bone.m[3][0], bone.m[3][1], bone.m[3][2] });
         const bool in_hand = outside ? !player_.swimming && !(rules_ && tc_of(me_).looks.gone)
                            : !alive && (rules_ ? !tc_of(me_).dropped : (!thrown_.empty() && thrown_[0].waits)); // physics is going to take it
         if (in_hand && shared_ant_->bank.wep_root_bone >= 0) {
-            out_frame.player_downed_weapon = Mat4::translation(grip_of(soldier_held_item(player_.kit, player_.active_slot))) *
-                ConjugateMirrorX(assets::ComputeSkeletonBoneModelTransform(shared_ant_->skel_3p, pose, shared_ant_->bank.wep_root_bone)) *
+            const Mat4 in_pose = assets::ComputeSkeletonBoneModelTransform(shared_ant_->skel_3p, pose, shared_ant_->bank.wep_root_bone);
+            out_frame.player_downed_weapon = (open ? in_pose : Mat4::translation(grip_of(soldier_held_item(player_.kit, player_.active_slot))) * ConjugateMirrorX(in_pose)) *
                 Mat4::rotation_y(out_frame.player_downed_yaw) * Mat4::translation(at);
             out_frame.player_downed_has_weapon = true;
         }
@@ -32158,7 +32183,7 @@ void WarSimulation::Impl::tick(float dt_sec, const PlayerInputState& input) {
             p.vel.y = p.vel.y * damp - p.gravity * dt;
             p.pos += p.vel * dt;
             p.size += p.growth * dt;
-            p.rotation += 1.2f * dt;
+            if (!IsGunFlash(p)) p.rotation += 1.2f * dt; // the angle of a flash is the number of its shape
             ++i;
         }
     }
@@ -34280,6 +34305,7 @@ void WarSimulation::Impl::populate_soldier_skinning(
             st.melee = is_alive && unpack_soldier_held_item(fl) == 3u;
             st.melee_time = st.melee ? std::max(0.0f, sinst.pitch_or_muzzle) : 0.0f;
             st.aim_pitch_rad = (is_alive && !st.firing && !st.melee) ? clamp_val(sinst.pitch_or_muzzle, -1.2f, 1.2f) : 0.0f;
+            st.gun = gun_seen(unpack_soldier_kit(fl), is_alive ? unpack_soldier_held_item(fl) : 0u);
             if (hands_.known) {
                 tc_hands_on(remote_item(number_of(si), fl), st);
                 st.aiming = is_alive && (st.firing || unpack_soldier_aim_blend(fl) > 0.45f);
@@ -34453,11 +34479,11 @@ void WarSimulation::Impl::populate_soldier_skinning(
         const uint32_t way_down = st.fall
             ? std::min(0xEFFu, static_cast<uint32_t>(st.fall - shared_ant_->bank.bank_mp.clips.data()))
             : (0xF00u | (static_cast<uint32_t>(st.death_variant % 3u) << 3) | ((st.swimming ? 3u : static_cast<uint32_t>(st.stance)) << 1) |
-               (st.explosive_death ? 1u : 0u));
+               (st.explosive_death ? 1u : 0u) | (static_cast<uint32_t>(st.hit_dir_quad & 3u) << 5));
         const uint32_t qkey = st.dead
             ? (0x80000000u | (static_cast<uint32_t>(vi) << 17) | (way_down << 5) | fallen)
             : ((static_cast<uint32_t>(vi) << 14) |
-                              (static_cast<uint32_t>(st.hold) << 10) |
+                              (std::min<uint32_t>(st.gun, 7u) << 10) |
                               (heading << 8) |
                               ((st.swimming ? 3u : static_cast<uint32_t>(st.stance)) << 6) |
                               ((st.moving ? 1u : 0u) << 5) |
@@ -34575,6 +34601,14 @@ void WarSimulation::Impl::populate_soldier_skinning(
 void WarSimulation::Impl::populate_fp_overlay_skinning(RenderFrameData& out_frame, float dt_sec) const {
     out_frame.skinned_draws.clear();
     out_frame.held_model.reset();
+    out_frame.own_muzzle = {};
+    out_frame.own_gun_moves = held_view_ && held_view_->own_shown;
+    out_frame.through_scope = false;
+    if (out_frame.own_gun_moves) {
+        out_frame.gun_moves = held_view_->own.gun();
+        out_frame.through_scope = player_.active_slot == KitEquipSlot::Primary && player_.ads_blend > 0.7f && player_.in_vehicle_idx < 0 && !player_.outside.on &&
+            OpticZoomMultiplier(SanitizeKitLoadout(player_.kit, player_.loadout.for_kit(player_.kit)).optic) >= 5.9f;
+    }
     if (tc_rules_) {
         assets::PreloadHeldItems(SanitizeKitLoadout(player_.kit, player_.loadout.for_kit(player_.kit)), UniformOf(static_cast<uint32_t>(player_.team)));
     }
@@ -34623,10 +34657,11 @@ void WarSimulation::Impl::populate_fp_overlay_skinning(RenderFrameData& out_fram
         }
         return;
     }
-    if (!shared_ant_ || !shared_ant_->skel_1p.valid()) return;
-
     const uint8_t p_team = UniformOf(static_cast<uint32_t>(player_.team));
     size_t arm_idx = ((out_frame.player_uniform != 0u ? out_frame.player_uniform : p_team) == 2u) ? 1u : 0u;
+    if (own_arms_there_) return push_own_hands(out_frame, arm_idx);
+    if (!shared_ant_ || !shared_ant_->skel_1p.valid()) return;
+
     if (!has_fp_arms_[arm_idx]) arm_idx = 1u - arm_idx;
     if (!has_fp_arms_[arm_idx]) return;
     if (tc_rules_ && populate_held_item(out_frame, dt_sec, sel, arm_idx)) return;
@@ -36003,10 +36038,11 @@ void WarSimulation::Impl::build_render_frame(RenderFrameData& out_frame, bool co
         pi.color.w *= (1.0f - age_frac);
         pi.age_frac = age_frac;
         pi.type = p.type;
-        pi.rotation = p.rotation;
+        pi.rotation = p.rotation + (IsGunFlash(p) ? kFlashMark : 0.0f);
         pi.emissive = p.emissive * (1.0f - 0.7f * age_frac);
         out_frame.particles[i] = pi;
     }
+    pin_own_flash(out_frame);
 
     // 5. Pack Vehicles + Sprint 59 Turncoat Spotting State & Prioritized 3D World IFF Markers!
     out_frame.vehicles.resize(vehicles_.size());
@@ -37390,6 +37426,15 @@ uint8_t WarSimulation::QueryGround(const Vec3& feet) const { return impl_->tc_gr
 void WarSimulation::LookAround(RenderFrameData& io_frame) const {
     if (io_frame.gun_lights.empty()) return;
     impl_->look_at_gun_lights(io_frame);
+}
+
+bool WarSimulation::Touches(const Vec3& from, const Vec3& to, Vec3& out_at, Vec3& out_normal) const {
+    if (impl_->shots_.Empty()) return impl_->collider_.RaycastSegment(from, to, out_at, out_normal);
+    ShotHit hit;
+    if (!impl_->shots_.Raycast(from, to, hit)) return false;
+    out_at = hit.pos;
+    out_normal = hit.normal;
+    return true;
 }
 
 void WarSimulation::SetBallisticEnvironmentForTest(float latitude_deg, float coriolis_scale) {

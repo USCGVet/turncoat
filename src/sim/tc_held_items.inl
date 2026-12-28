@@ -21,6 +21,16 @@ struct HeldView {
     float push = 0.0f;
     assets::BipodMoves bipod;
     ArmMoves moves;
+    GunMoves own;                                   // instead of all this where nobody has recorded any hands
+    OwnView own_view;
+    float own_shot_left = 0.0f, own_shot_s = 0.0f;  // of the last shot, for the bolt
+    int32_t own_left = 0;                           // rounds in the magazine they have on the gun, or take out of it
+    bool own_spent = false;                         // a tube they have fired, and not loaded since
+    std::vector<Mat4> own_was;                      // its bones in the last picture: those of the gun, both arms
+    uint32_t own_was_of = 0u;
+    uint64_t own_tick = 0u;
+    bool own_shown = false;
+    float own_change = 0.0f, own_change_s = 0.0f; // a server tells only what is left of getting down or up
     assets::HeldPose pose;
     bool ready = false, shown = false;              // the pose is that of this picture; there is one
     bool coming = false;                            // what is shown is on its way out
@@ -96,13 +106,151 @@ KitGadgetId WarSimulation::Impl::gadget_in_hand(const KitLoadoutSelection& sel) 
 const Mat4* WarSimulation::Impl::move_hands(float dt_sec) const {
     if (!held_view_) held_view_ = std::make_shared<HeldView>();
     HeldView& v = *held_view_;
-    v.ready = v.shown = v.post = false;
-    if (!tc_rules_ || !hands_in_view() || !shared_ant_ || !shared_ant_->skel_1p.valid() || !(has_fp_arms_[0] || has_fp_arms_[1])) return nullptr;
+    v.ready = v.shown = v.post = v.own_shown = false;
+    if (!tc_rules_ || !hands_in_view() || !shared_ant_) return nullptr;
+    if (!shared_ant_->skel_1p.valid()) return move_own_gun(dt_sec);
+    if (!(has_fp_arms_[0] || has_fp_arms_[1])) return nullptr;
     if (rules_ && tc_of(me_).scene >= 0) return nullptr;
     v.ready = true;
     const KitLoadoutSelection sel = SanitizeKitLoadout(player_.kit, player_.loadout.for_kit(player_.kit));
     v.shown = pose_held_item(dt_sec, sel, gadget_in_hand(sel));
     return v.shown ? &v.pose.look : nullptr;
+}
+
+// No recordings: the gun and the eyes go by GunMoves
+const Mat4* WarSimulation::Impl::move_own_gun(float dt_sec) const {
+    HeldView& v = *held_view_;
+    if (rules_ && tc_of(me_).scene >= 0) return nullptr;
+    const TcPlayerState& b = player_.tc;
+    GunMoves::Body body;
+    body.stance = b.stance;
+    if (b.stance_left > v.own_change + 0.02f) v.own_change_s = b.stance_left;
+    v.own_change = b.stance_left;
+    body.change_left = b.stance_left;
+    body.change_s = b.stance_total > 0.0f ? b.stance_total : v.own_change_s;
+    body.dive_left = b.dive_shows;
+    body.dive_s = b.move ? b.move->dive.Duration() : 0.9f;
+    body.grounded = player_.grounded;
+    body.reloads = player_.reload_timer > 0.0f;
+    body.sprints = player_.sprinting && !body.reloads;
+    body.aims = clamp_val(player_.ads_blend, 0.0f, 1.0f);
+    body.speed = std::sqrt(player_.vel.x * player_.vel.x + player_.vel.z * player_.vel.z);
+    body.rises = player_.vel.y;
+    body.side = b.stick.x;
+    body.yaw = player_.yaw;
+    body.pitch = player_.pitch;
+    body.step_m = b.step_m;
+    body.item = static_cast<uint32_t>(player_.kit) << 8u | static_cast<uint32_t>(player_.active_slot);
+    if (sim_tick_ > v.own_tick + 12u) v.own.Reset(); // they were away
+    v.own_tick = sim_tick_;
+    v.own.Step(body, clamp_val(dt_sec, 0.0f, 0.05f));
+    v.own_shown = true;
+    return &v.own.eyes();
+}
+
+// ... and both hands lie on the gun: the main weapon, the pistol or a launcher. For anything else they have nothing yet
+void WarSimulation::Impl::push_own_hands(RenderFrameData& out, size_t arm_idx) const {
+    using Act = assets::TcFpActionState;
+    HeldView* const v = held_view_.get();
+    const size_t kit = static_cast<size_t>(clamp_val(static_cast<int32_t>(player_.kit), 0, 4));
+    const bool main = player_.active_slot == KitEquipSlot::Primary ||
+        (player_.active_slot == KitEquipSlot::SpecialTool && player_tool() == KitToolKind::LaserSwitch);
+    const bool pistol = player_.active_slot == KitEquipSlot::Sidearm;
+    const bool tube = !main && !pistol && IsTcLauncher(gadget_in_hand(SanitizeKitLoadout(player_.kit, player_.loadout.for_kit(player_.kit))));
+    if (!v || !v->own_shown || !(main || pistol || tube)) return;
+    const size_t which = main ? kit : pistol ? assets::kOwnPistol : assets::kOwnLauncher;
+    const OwnGunFacts& gun = own_guns_[which];
+    if (!gun.there) return;
+
+    OwnView::Body b;
+    b.gun = which;
+    b.sight = gun.sight;
+    b.sight_rear_z = gun.sight_rear_z;
+    b.aims = clamp_val(player_.ads_blend, 0.0f, 1.0f);
+    b.kick = clamp_val(player_.weapon_recoil, 0.0f, 1.5f);
+    b.trigger = saturate(player_.fp_ant_fire_timer / 0.10f);
+    const Act act = static_cast<Act>(player_.fp_ant_action);
+    if ((act == Act::ReloadFull || act == Act::ReloadEmpty) && player_.fp_ant_action_timer > 0.0f && player_.fp_ant_action_dur > 0.0f)
+        b.loads = saturate(1.0f - player_.fp_ant_action_timer / player_.fp_ant_action_dur);
+    b.was_empty = act == Act::ReloadEmpty;
+    b.time = time_sec_;
+    b.moves = v->own.gun();
+    // The bolt flies back with every shot, and stays there after the last one
+    const uint32_t of = static_cast<uint32_t>(which * 2u + arm_idx) + 1u;
+    if (v->own_was_of != of || b.loads > 0.5f) v->own_spent = false;
+    if (player_.fp_ant_fire_timer > v->own_shot_left + 1.0e-4f) {
+        v->own_shot_s = player_.fp_ant_fire_timer;
+        v->own_spent = true;
+    }
+    v->own_shot_left = player_.fp_ant_fire_timer;
+    const float since = v->own_shot_s - player_.fp_ant_fire_timer;
+    b.bolt = player_.fp_ant_fire_timer <= 0.0f ? 0.0f : since < 0.018f ? since / 0.018f : 1.0f - saturate((since - 0.024f) / 0.040f);
+    // The new magazine counts as soon as it is in, long before the hands are done: the old one keeps what it had
+    const int32_t tube_holds = player_.tc.loaded[player_.active_slot == KitEquipSlot::Gadget1 ? 0u : player_.active_slot == KitEquipSlot::Gadget2 ? 1u : 2u];
+    const int32_t rounds = main ? player_.ammo[kit] : pistol ? player_.sidearm_ammo : tube_holds < 0 ? (v->own_spent ? 0 : 1) : tube_holds;
+    if (b.loads < 0.0f || v->own_was_of != of) v->own_left = rounds;
+    b.left = v->own_left;
+    b.empty = rounds <= 0;
+    v->own_view.Pose(b);
+    out.own_muzzle = assets::OwnGunOf(which).muzzle;
+
+    const Mat4& root = v->own_view.gun();
+    const Mat4 magazine = v->own_view.magazine() * root;
+    std::vector<Mat4> now{ root, magazine, v->own_view.round() * magazine, v->own_view.bolt() * root, v->own_view.rest() * magazine };
+    static_assert(assets::kOwnGunBones == 5u);
+    now.insert(now.end(), v->own_view.arms().begin(), v->own_view.arms().end());
+    if (v->own_was_of != of || v->own_was.size() != now.size()) v->own_was = now;
+    v->own_was_of = of;
+
+    const uint32_t first = static_cast<uint32_t>(out.skin_palettes.size()), first_was = static_cast<uint32_t>(out.prev_skin_palettes.size());
+    out.skin_palettes.insert(out.skin_palettes.end(), now.begin(), now.end());
+    out.prev_skin_palettes.insert(out.prev_skin_palettes.end(), v->own_was.begin(), v->own_was.end());
+    SkinnedMeshDraw d{};
+    d.is_1p_overlay = true;
+    d.cast_rt_shadows = false;
+    d.slot = main ? SkinnedMeshSlot::FpWeapon : pistol ? SkinnedMeshSlot::FpSidearm : SkinnedMeshSlot::FpGadget;
+    d.mesh_id = main ? static_cast<int32_t>(kit) : pistol ? 0 : static_cast<int32_t>(KitGadgetId::AtLauncher);
+    d.weapon_root_cam = root;
+    d.has_weapon_root_cam = true;
+    d.has_skinning = gun.loose;
+    if (gun.loose) {
+        d.palette_offset = first;
+        d.prev_palette_offset = first_was;
+        d.bone_count = static_cast<uint32_t>(assets::kOwnGunBones);
+    } else {
+        d.world = root;
+        d.prev_world = v->own_was[0];
+    }
+    d.roughness = 0.48f;
+    d.metallic = 0.22f;
+    d.color_tint = { 1.0f, 1.0f, 1.0f, 0.0f };
+    out.skinned_draws.push_back(d);
+
+    SkinnedMeshDraw a{};
+    a.is_1p_overlay = true;
+    a.cast_rt_shadows = false;
+    a.slot = arm_idx == 1u ? SkinnedMeshSlot::FpArmsT2 : SkinnedMeshSlot::FpArmsT1;
+    a.mesh_id = 0;
+    a.has_skinning = true;
+    a.palette_offset = first + static_cast<uint32_t>(assets::kOwnGunBones);
+    a.prev_palette_offset = first_was + static_cast<uint32_t>(assets::kOwnGunBones);
+    a.bone_count = static_cast<uint32_t>(2u * assets::kOwnArmBones);
+    a.roughness = 0.80f;
+    a.metallic = 0.0f;
+    out.skinned_draws.push_back(a);
+    v->own_was = std::move(now);
+}
+
+// The flash of their own shot sits on the muzzle, whatever the gun does meanwhile
+void WarSimulation::Impl::pin_own_flash(RenderFrameData& f) const {
+    if (!held_view_ || length_sq(f.own_muzzle) <= 0.0f || player_.muzzle_flash_timer <= 0.0f) return;
+    const Vec3 m = held_view_->own_view.gun().transform_point(f.own_muzzle);
+    // Both renderers show the hands through a lens of their own
+    const float lens = std::tan(deg_to_rad(f.camera_fov_deg) * 0.5f) / std::tan(deg_to_rad(lerp(58.0f, 48.0f, clamp_val(player_.ads_blend, 0.0f, 1.0f))) * 0.5f);
+    const Vec3 at = f.camera_pos + (f.camera_right * m.x + f.camera_up * m.y) * lens + f.camera_fwd * m.z;
+    for (ParticleInstance& p : f.particles) {
+        if (p.type == static_cast<uint32_t>(ParticleType::MuzzleFlash) && length_sq(p.pos - at) < 0.8f * 0.8f) p.pos = at;
+    }
 }
 
 bool WarSimulation::Impl::pose_held_item(float dt_sec, const KitLoadoutSelection& sel, KitGadgetId gadget) const {
@@ -688,6 +836,8 @@ void WarSimulation::Impl::tc_show_own_hands(RenderFrameData& f, float dt) {
     p.soldier_camo = static_cast<uint8_t>(h.sel.soldier_camo);
     p.team = h.team;
     p.active_slot = h.slot;
+    if (h.slot == KitEquipSlot::Primary) p.ammo[clamp_val(static_cast<int32_t>(h.kit), 0, 4)] = f.hud.ammo; // as on their screen
+    if (h.slot == KitEquipSlot::Sidearm) p.sidearm_ammo = f.hud.ammo;
     p.fp_ant_action = h.act;
     p.fp_ant_action_timer = h.act_left;
     p.fp_ant_action_dur = h.act_s;
@@ -703,6 +853,7 @@ void WarSimulation::Impl::tc_show_own_hands(RenderFrameData& f, float dt) {
     }
     p.fp_ant_sprint_blend = h.sprint01;
     p.ads_blend = h.aim01;
+    p.weapon_recoil = f.hud.weapon_recoil;
     p.ads_active = h.aims;
     p.sprinting = h.sprints;
     p.reload_timer = h.reloads ? 1.0f : 0.0f;
@@ -769,6 +920,7 @@ void WarSimulation::Impl::tc_show_own_hands(RenderFrameData& f, float dt) {
         const Mat4* const look = move_hands(dt);
         if (!h.eyes_done) tc_move_eyes(f, look);
         populate_fp_overlay_skinning(f, dt);
+        pin_own_flash(f);
     }
     f.player_ads_muzzle_light = h.arms && h.flash_left > 0.001f;
     if (f.player_ads_muzzle_light) f.player_ads_muzzle_light_pos = f.camera_pos + f.camera_fwd * 2.4f - f.camera_up * 0.12f;

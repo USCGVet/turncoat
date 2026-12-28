@@ -3,6 +3,7 @@
 // shader; kTcStaticHLSL goes after kStaticBody and shades the pieces of a TC level.
 
 #include "tc_look_hlsl.h"
+#include "tc_flash_hlsl.h"
 #include "dx11_shaders.h"
 #include "vehicle_soot_hlsl.h"
 
@@ -205,7 +206,7 @@ B3Out B3Put(float4 seen, float3 pos, float3 N, float rough, bool baked)
 )HLSL";
 
 inline std::string CommonWithLook() {
-    return std::string(render::tchlsl::kTcLookHLSL) + "\n" + render::kVehicleSootHLSL + kCommonHeader + kTcForwardHLSL;
+    return std::string(render::tchlsl::kTcLookHLSL) + "\n" + render::kVehicleSootHLSL + render::kMuzzleFlashHLSL + kCommonHeader + kTcForwardHLSL;
 }
 
 inline constexpr const char* kTcStaticHLSL = R"HLSL(

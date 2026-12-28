@@ -203,7 +203,7 @@ void Dx12TcFx::BeginFrame(Dx12Context& ctx, Dx12DescriptorManager& descs, FrameC
     const TcFxFrame& f = frame.fx;
     slot_ = slot % kFrameCount;
     quad_count_ = mark_count_ = person_count_ = 0u;
-    active_ = (f.active || f.guest) && sheet_.valid() && normals_.valid();
+    active_ = ((f.active || f.guest) && sheet_.valid() && normals_.valid()) || f.people_only;
     if (!active_) return;
     const auto upload = [&](Table table, const void* rows, size_t count, uint32_t stride) -> uint8_t* {
         if (count == 0u) return nullptr;

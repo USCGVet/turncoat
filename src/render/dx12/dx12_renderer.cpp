@@ -4353,8 +4353,8 @@ void Dx12Renderer::Render(const RenderFrameData& frame) {
         const KitLoadoutSelection def_sel = DefaultKitLoadout(frame.hud.kit);
         const bool optic_valid = IsOpticValidForKit(frame.hud.kit, frame.hud.active_optic);
         const OpticAttachment eff_optic = optic_valid ? frame.hud.active_optic : def_sel.optic;
-        const bool hide_for_8x_scope = HudUsesBinoculars(frame.hud) ||
-                                       (slot == 0u && frame.hud.ads_active &&
+        const bool hide_for_8x_scope = HudUsesBinoculars(frame.hud) || frame.through_scope ||
+                                       (!frame.own_gun_moves && slot == 0u && frame.hud.ads_active &&
                                         (eff_optic == OpticAttachment::RifleScope8x ||
                                          frame.hud.weapon_idx == 3 ||
                                          (frame.hud.kit == KitId::Sniper && !optic_valid)));
@@ -4530,7 +4530,7 @@ void Dx12Renderer::Render(const RenderFrameData& frame) {
                 };
                 Vec3 ofs = lerp(hip_ofs, ads_ofs, ads);
 
-                const float spd = clamp_val(frame.hud.move_speed_norm, 0.0f, 1.0f);
+                const float spd = frame.own_gun_moves ? 0.0f : clamp_val(frame.hud.move_speed_norm, 0.0f, 1.0f);
                 const float sprint_f = frame.hud.sprinting
                     ? 1.0f
                     : clamp_val((spd - 0.65f) / 0.35f, 0.0f, 1.0f);
@@ -4578,7 +4578,7 @@ void Dx12Renderer::Render(const RenderFrameData& frame) {
                     ofs.z += (0.045f - eye_cam_z);
                 }
 
-                const Mat4 weapon_world = rot_only * Mat4::translation(ofs) * cam_to_world;
+                const Mat4 weapon_world = rot_only * Mat4::translation(ofs) * (frame.own_gun_moves ? frame.gun_moves : Mat4::identity()) * cam_to_world;
                 fp_weapon_world = weapon_world;
                 has_fp_weapon_world = (slot == 0u);
                 auto push_1p_part = [&](const GpuMesh* m, const Mat4& world_xf) {
@@ -5029,8 +5029,6 @@ void Dx12Renderer::Render(const RenderFrameData& frame) {
             } else if (wtype == 3u) {
                 if (impl_->gadget_meshes[static_cast<size_t>(KitGadgetId::Knife)].valid()) {
                     tp_knife_bucket.push_back(si);
-                } else if (impl_->tp_sidearm_mesh.valid()) {
-                    tp_sidearm_bucket.push_back(si);
                 }
             } else if (wtype == 1u && impl_->tp_sidearm_mesh.valid()) {
                 tp_sidearm_bucket.push_back(si);
@@ -5294,13 +5292,14 @@ void Dx12Renderer::Render(const RenderFrameData& frame) {
         const bool is_tc_wep_3p = !sd.is_1p_overlay &&
             (sd.slot == SkinnedMeshSlot::ExtraWeapon || sd.slot == SkinnedMeshSlot::TpWeaponT1 || sd.slot == SkinnedMeshSlot::TpWeaponT2 ||
              sd.slot == SkinnedMeshSlot::HeldItem || sd.slot == SkinnedMeshSlot::FpArmsT1 || sd.slot == SkinnedMeshSlot::FpArmsT2);
-        const float sd_flags = sd.is_1p_overlay ? 5.0f
+        const float sd_flags = sd.is_1p_overlay ? (sd.slot == SkinnedMeshSlot::FpArmsT1 || sd.slot == SkinnedMeshSlot::FpArmsT2 ? 5.25f : 5.0f)
             : (is_tc_wep_3p ? 6.0f
             : (sd.slot == SkinnedMeshSlot::LevelMesh ? 2.8f
             : (sd.slot == SkinnedMeshSlot::Vehicle ? 2.0f : 0.0f)));
         d.mat_params = { sd.roughness, sd.metallic, 0.0f, sd_flags };
         if (sd.is_1p_overlay && !has_fp_weapon_world &&
-            (sd.slot == SkinnedMeshSlot::FpWeapon || sd.slot == SkinnedMeshSlot::ExtraWeapon || sd.slot == SkinnedMeshSlot::HeldItem)) {
+            (sd.slot == SkinnedMeshSlot::FpWeapon || sd.slot == SkinnedMeshSlot::ExtraWeapon || sd.slot == SkinnedMeshSlot::HeldItem ||
+             (frame.own_gun_moves && (sd.slot == SkinnedMeshSlot::FpSidearm || sd.slot == SkinnedMeshSlot::FpGadget)))) {
             fp_weapon_world = sd.has_weapon_root_cam
                 ? (sd.weapon_root_cam * cam_to_world)
                 : d.world;
@@ -5615,7 +5614,7 @@ void Dx12Renderer::Render(const RenderFrameData& frame) {
                 const bool heavy = (p.size >= 1.15f);
                 rad = heavy ? clamp_val(18.0f + p.size * 3.0f, 18.0f, 28.0f) : 13.0f;
                 col = heavy ? Vec3{ 1.0f, 0.66f, 0.24f } : Vec3{ 1.0f, 0.74f, 0.30f };
-                inten = age_env * (heavy ? 3.4f : 2.15f);
+                inten = age_env * (heavy ? 3.4f : 2.15f) * FlashGlowOf(FlashShapeOf(p));
                 prio = heavy ? 2.6f : 1.45f;
                 merge_d2 = 4.5f * 4.5f;
             } else {
@@ -6607,17 +6606,30 @@ void Dx12Renderer::Render(const RenderFrameData& frame) {
             const bool in_sniper_scope = (in_inf_ads && frame.hud.active_slot == 0u &&
                                           (frame.hud.active_optic == OpticAttachment::RifleScope8x || frame.hud.weapon_idx == 3));
             const bool in_vehicle_cam = (frame.hud.in_vehicle_idx >= 0 && !frame.hud.free_cam);
-            auto append_billboard = [&](const Vec3& p, float draw_size, const Vec4& col, float em) {
+            auto append_billboard = [&](const Vec3& p, float draw_size, const Vec4& col, float em, uint32_t flash = 0u) {
                 if (pv.size() + 6u > kMaxVfxVertices) return;
                 const float hs = draw_size * 0.5f;
                 const Vec3 rx = rgt * hs;
                 const Vec3 uy = up * hs;
-                VfxVertex v0{ p - rx - uy, {0, 1}, col, em };
-                VfxVertex v1{ p - rx + uy, {0, 0}, col, em };
-                VfxVertex v2{ p + rx + uy, {1, 0}, col, em };
-                VfxVertex v3{ p + rx - uy, {1, 1}, col, em };
+                const float u = 4.0f * static_cast<float>(flash); // the number of its shape, for the shader
+                VfxVertex v0{ p - rx - uy, {u, 1}, col, em };
+                VfxVertex v1{ p - rx + uy, {u, 0}, col, em };
+                VfxVertex v2{ p + rx + uy, {u + 1.0f, 0}, col, em };
+                VfxVertex v3{ p + rx - uy, {u + 1.0f, 1}, col, em };
                 pv.push_back(v0); pv.push_back(v1); pv.push_back(v2);
                 pv.push_back(v0); pv.push_back(v2); pv.push_back(v3);
+            };
+            const auto append_flame = [&](const ParticleInstance& p) { // out of a muzzle
+                if (pv.size() + 6u > kMaxVfxVertices) return;
+                VfxVertex v[4]{};
+                constexpr Vec2 kCorners[4] = { { -1.0f, -1.0f }, { -1.0f, 1.0f }, { 1.0f, 1.0f }, { 1.0f, -1.0f } };
+                for (int i = 0; i < 4; ++i) {
+                    Vec2 at{};
+                    float reach = 0.0f;
+                    const Vec3 pos = FlameCorner(p, kCorners[i], frame.camera_pos, rgt, at, reach);
+                    v[i] = { pos, at, { reach, p.rotation, p.emissive, p.color.w }, -1.0f - p.age_frac };
+                }
+                for (const int i : { 0, 1, 2, 0, 2, 3 }) pv.push_back(v[i]);
             };
             // Back-to-front depth sort guarantees dark smoke & fireballs composite cleanly around 3D rubble (zero white cutouts!)
             std::vector<std::pair<float, uint32_t>> p_order;
@@ -6628,9 +6640,14 @@ void Dx12Renderer::Render(const RenderFrameData& frame) {
             std::sort(p_order.begin(), p_order.end(),
                       [](const auto& a, const auto& b) { return a.first > b.first; });
             for (const auto& po : p_order) {
-                const auto& pt = frame.particles[po.second];
+                ParticleInstance pt = frame.particles[po.second];
                 if (pv.size() + 6u > kMaxVfxVertices) break;
+                if (pt.type == static_cast<uint32_t>(ParticleType::GunFlame)) {
+                    append_flame(pt);
+                    continue;
+                }
                 const float dist = std::sqrt(std::max(0.0f, po.first));
+                if (in_inf_ads && dist < 2.6f && pt.type == static_cast<uint32_t>(ParticleType::MuzzleFlash)) DimFlash(pt);
                 float alpha = pt.color.w;
                 float em = pt.emissive;
                 Vec3 rgb = { pt.color.x, pt.color.y, pt.color.z };
@@ -6641,10 +6658,7 @@ void Dx12Renderer::Render(const RenderFrameData& frame) {
                         continue;
                     }
                     if (in_inf_ads && dist < 2.6f) {
-                        alpha *= 0.28f;
-                        em = std::min(em, 1.25f);
-                        draw_size = std::min(draw_size, 0.16f);
-                        rgb = { std::min(rgb.x, 1.0f), std::min(rgb.y, 0.56f), std::min(rgb.z, 0.16f) };
+                        // dimmed already
                     } else if (in_vehicle_cam && dist < 5.0f) {
                         alpha *= clamp_val((dist - 0.7f) / 4.3f, 0.14f, 0.65f);
                         em = std::min(em, 1.65f);
@@ -6656,7 +6670,8 @@ void Dx12Renderer::Render(const RenderFrameData& frame) {
                     alpha *= clamp_val((dist - 2.0f) / 10.0f, 0.0f, 1.0f);
                 }
                 if (alpha <= 0.01f) continue;
-                append_billboard(pt.pos, draw_size, { rgb.x, rgb.y, rgb.z, alpha }, em);
+                const uint32_t flash = FlashShapeOf(pt);
+                append_billboard(pt.pos, flash != 0u ? draw_size * 1.2f : draw_size, { rgb.x, rgb.y, rgb.z, alpha }, em, flash);
             }
             // Laser Sight bright surface dot & Repair Torch sizzling weld flare
             if (frame.tactical_beam.laser_active && !laser_is_carry_or_sprint) {
@@ -6727,7 +6742,7 @@ void Dx12Renderer::Render(const RenderFrameData& frame) {
                     push.p1 = gd.second;
                     push.p2 = sm.albedo_srv;
                     push.f1 = sm.base_color;
-                    push.f2.x = impl_->held_now ? 1.0f : 0.0f; // the real shape of a lens, no painted rim
+                    push.f2.x = impl_->held_now || sm.material_class == MaterialClass::OpticGlass ? 1.0f : 0.0f; // the real shape of a lens, no painted rim
                     cmd->SetGraphicsRoot32BitConstants(2, 16, &push, 0);
                     cmd->DrawIndexedInstanced(sm.index_count, 1u, sm.index_offset, 0, 0);
                 }

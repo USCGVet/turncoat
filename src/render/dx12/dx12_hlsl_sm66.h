@@ -784,6 +784,7 @@ GBufferOut StaticMeshPS(MeshPSIn inp, bool isFrontFace : SV_IsFrontFace)
     float alphaCut = max(gPush.f0.z, obj.mat_params.z);
     float flags = obj.mat_params.w;
     bool isTcWeapon = (flags >= 4.5);
+    bool isOwnCloth = (flags > 5.1 && flags < 5.4); // the player's own sleeves and gloves
     bool isTcVehicle = (flags >= 1.5 && flags < 2.5);
     bool cutoutUsesDetailAlpha = (matFlags & 0x20000u) != 0u;
 
@@ -822,7 +823,7 @@ GBufferOut StaticMeshPS(MeshPSIn inp, bool isFrontFace : SV_IsFrontFace)
             discard;
         }
         if (isTcWeapon) {
-            float3 lifted = pow(max(s.rgb, 0.002), 1.80) * 1.22;
+            float3 lifted = (isOwnCloth || matClass == 11u) ? pow(max(s.rgb, 0.001), 2.2) : pow(max(s.rgb, 0.002), 1.80) * 1.22;
             albedo *= lifted;
         } else {
             albedo *= pow(max(s.rgb, 0.001), 2.2);
@@ -834,7 +835,28 @@ GBufferOut StaticMeshPS(MeshPSIn inp, bool isFrontFace : SV_IsFrontFace)
         }
     }
 
-    if (isTcWeapon) {
+    if (isTcWeapon && matClass == 11u && specSrv != 0u && specSrv != 0xFFFFFFFFu) {
+        // Our own guns (MaterialClass::OwnPictures): everything about them is in their pictures
+        Texture2D<float4> sayTex = ResourceDescriptorHeap[specSrv];
+        float3 say = sayTex.Sample(SampAniso16xWrap(), inp.uv0).rgb; // open to the light, rough, bare metal
+        albedo *= lerp(0.12, 1.0, say.r);
+        roughness = clamp(lerp(0.96, say.g, smoothstep(0.05, 0.55, say.r)), 0.07, 0.98);
+        metallic = say.b;
+        float3 dp1O = ddx(inp.wpos), dp2O = ddy(inp.wpos);
+        float2 duv1O = ddx(inp.uv0), duv2O = ddy(inp.uv0);
+        float3 dp2perpO = cross(dp2O, N), dp1perpO = cross(N, dp1O);
+        float3 To = dp2perpO * duv1O.x + dp1perpO * duv2O.x, Bo = dp2perpO * duv1O.y + dp1perpO * duv2O.y;
+        float maxLenSqO = max(dot(To, To), dot(Bo, Bo));
+        if (maxLenSqO > 1e-16 && detailNrmSrv != 0u && detailNrmSrv != 0xFFFFFFFFu) {
+            Texture2D<float4> oNrmTex = ResourceDescriptorHeap[detailNrmSrv];
+            float3 nO = oNrmTex.Sample(SampAniso16xWrap(), inp.uv0).xyz * 2.0 - 1.0;
+            float inO = rsqrt(maxLenSqO);
+            N = normalize(N * max(nO.z, 0.05) + To * (inO * nO.x) + Bo * (inO * nO.y));
+        }
+        // Where many small edges share a pixel, their glints are spread out instead of flickering
+        float3 bendO = fwidth(N);
+        roughness = saturate(sqrt(roughness * roughness + min(dot(bendO, bendO) * 0.25, 0.18)));
+    } else if (isTcWeapon) {
         // Real Turncoat *_s Specular / Cavity-AO / Gloss texture bound in specSrv or detailSrv at 1:1 UV0!
         uint effSpecSrv = (specSrv != 0u && specSrv != 0xFFFFFFFFu) ? specSrv : detailSrv;
         float3 sp = float3(0.42, 0.74, 0.38);
@@ -849,6 +871,10 @@ GBufferOut StaticMeshPS(MeshPSIn inp, bool isFrontFace : SV_IsFrontFace)
             roughness = clamp(lerp(0.84, 0.24, smoothstep(0.10, 0.86, sp.b)), 0.22, 0.86);
             albedo *= lerp(0.58, 1.12, sp.g);
             albedo += float3(0.042, 0.045, 0.052) * edgeWear * lerp(0.45, 1.0, sp.g);
+        } else if (isOwnCloth) {
+            sp.r = 0.0;
+            roughness = clamp(gPush.f2.z, 0.55, 0.96);
+            metallic = 0.0;
         } else {
             roughness = 0.48;
             metallic = 0.32;
@@ -878,7 +904,7 @@ GBufferOut StaticMeshPS(MeshPSIn inp, bool isFrontFace : SV_IsFrontFace)
                     N = normalize(N * max(nzW, 0.25) + Tw * (xyW.x * 0.80) + Bw * (xyW.y * 0.80));
                 }
             }
-            if (albedoSrv != 0u && albedoSrv != 0xFFFFFFFFu) {
+            if (albedoSrv != 0u && albedoSrv != 0xFFFFFFFFu && !isOwnCloth) { // what is printed on cloth does not stand out from it
                 Texture2D<float4> baseTex = ResourceDescriptorHeap[albedoSrv];
                 float eps = 1.0 / 2048.0;
                 float hL = dot(baseTex.SampleLevel(SampAniso16xWrap(), inp.uv0 - float2(eps, 0.0), 0).rgb, float3(0.33, 0.34, 0.33));
@@ -2104,6 +2130,26 @@ float4 TranslucentMeshPS(MeshPSIn inp, bool isFrontFace : SV_IsFrontFace) : SV_T
     // MaterialClass::SightMark: reticles, glowing dots and the black surround of TC's sights; the texture, if any,
     // says where the lines are
     if ((matFlags & 0xFFu) == 9u) {
+        if (gPush.f1.a > 1.5)
+        {
+            // Our own sights: a ring and a dot, or a dot alone, which hang in the distance where the shot goes, in the middle of the picture.
+            // One sees them through the glass alone, and only while one looks along the gun
+            const bool bare = gPush.f1.a > 2.5;
+            float3 to = normalize(inp.wpos - gFrame.gCamPosTime.xyz), ahead = normalize(gFrame.gCamFwdWater.xyz);
+            float3 side = normalize(cross(float3(0.0, 1.0, 0.0), ahead)), over = cross(ahead, side);
+            float2 at = float2(dot(to, side), dot(to, over)) / max(dot(to, ahead), 0.1);
+            float r = length(at), fine = max(fwidth(r), 1e-5), thick = max(0.00085, fine * 0.75);
+            float2 far = abs(at);
+            float ring = 1.0 - smoothstep(thick, thick + fine, abs(r - 0.0185));
+            float tick = (1.0 - smoothstep(thick, thick + fine, min(far.x, far.y))) * step(0.0185, r) * (1.0 - smoothstep(0.0255, 0.0255 + fine, r));
+            float big = max(bare ? 0.0019 : 0.0012, fine), spot = 1.0 - smoothstep(big, big + fine, r);
+            float glow = exp(-abs(r - 0.0185) * 420.0) * 0.10 + exp(-r * 520.0) * 0.16;
+            if (bare) { ring = 0.0; tick = 0.0; glow = exp(-r * 360.0) * 0.22; }
+            float along = smoothstep(0.9890, 0.9965, abs(dot(normalize(inp.wnrm), ahead)));
+            float3 red = float3(1.0, 0.045, 0.020);
+            float seen = saturate(max(max(ring, tick), spot) + glow) * along;
+            return float4(red * 1.9, seen);
+        }
         float mark = 1.0;
         if (albedoSrv != 0u && albedoSrv != 0xFFFFFFFFu) {
             // Finer than the pixels ask for: on long guns the reticle is so small that its lines would fade away
@@ -2524,6 +2570,34 @@ void RtReflectionsCS(uint3 tid : SV_DispatchThreadID)
         float ign1 = InterleavedGradientNoise(float2(tid.xy) + float2(29.0, 41.0), gFrame.gThermalParams.w + 1.0);
         float3 rT, rB;
         BuildOrthonormalBasis(R, rT, rB);
+        if (surfTag > 0.90) {
+            // What the player holds is looked at from half a metre away. One thrown ray for each pixel covers its metal with dots; several
+            // spread over the whole shine of a rough surface make it soft, as it is
+            const uint kRays = 6u;
+            float3 sum = float3(0.0, 0.0, 0.0);
+            float wide = min(rough * rough * 0.9, 0.42);
+            for (uint k = 0u; k < kRays; ++k) {
+                float a = (float(k) + ign0) * 2.3999632, far = sqrt((float(k) + 0.5) / float(kRays)) * wide;
+                RayDesc gRay;
+                gRay.Origin = wpos + geomN * rayBias;
+                gRay.Direction = normalize(R + (rT * cos(a) + rB * sin(a)) * far);
+                gRay.TMin = 0.06;
+                gRay.TMax = 450.0;
+                RayQuery<RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> gq;
+                gq.TraceRayInline(gSceneTLAS, RAY_FLAG_NONE, 0xFF, gRay);
+                while (gq.Proceed()) {}
+                if (gq.CommittedStatus() == COMMITTED_TRIANGLE_HIT) {
+                    float3 at = gRay.Origin + gRay.Direction * gq.CommittedRayT();
+                    float3 seen = DecodeHitBounceAlbedo(gq.CommittedInstanceID(), gq.CommittedGeometryIndex(), at);
+                    float high = saturate(normalize(gFrame.gSunDirIntensity.xyz).y * 2.5 + 0.25) * gFrame.gSunDirIntensity.w;
+                    sum += seen * (gFrame.gSunColor.rgb * high * 0.65 + gFrame.gSkyHorizon.rgb * 0.35) + DecodeHitEmissive(gq.CommittedInstanceID(), gq.CommittedGeometryIndex());
+                } else {
+                    sum += reflCol * 0.70; // as much as the light pass gives the bare sky
+                }
+            }
+            outRef[tid.xy] = float4(sum / float(kRays), 1.0);
+            return;
+        }
         float coneSpread = rough * rough * 0.24;
         float3 traceR = normalize(R + (rT * (ign0 - 0.5) + rB * (ign1 - 0.5)) * coneSpread);
         if (dot(traceR, geomN) < 0.02) traceR = normalize(lerp(traceR, R, 0.75));
@@ -3213,9 +3287,12 @@ float4 ParticleColor(VfxPSIn inp)
     float3 camUp    = normalize(-dPdV + float3(0.0, 1e-5, 0.0));
     float3 toCam    = normalize(gFrame.gCamPosTime.xyz - inp.wpos);
 
+    float shot = inp.emis < -0.5 ? 0.0 : floor(inp.uv.x * 0.25 + 0.125); // the flash of a gun has the number of its shape in here (append_billboard)
+    inp.uv.x -= shot * 4.0;
+    bool  flame = inp.emis < -0.5; // out of a muzzle: append_flame
     float2 d = inp.uv * 2.0 - 1.0;
     float  r2 = dot(d, d);
-    if (r2 >= 1.0) discard;
+    if (r2 >= 1.0 && !flame) discard;
     float  r = sqrt(r2);
 
     // Soft depth-feathering against scene G-Buffer depth so smoke & fireballs never hard-clip into walls/roofs!
@@ -3234,6 +3311,21 @@ float4 ParticleColor(VfxPSIn inp)
     float3 sunDir = normalize(gFrame.gSunDirIntensity.xyz);
     float  sunElev = saturate(sunDir.y * 2.2 + 0.25);
     float  edgeGuard = 1.0 - smoothstep(0.76, 0.99, r);
+
+    // What comes out of a gun adds to what is behind it and hides little of it. This one mixes, so four times as much of a quarter
+    if (flame) {
+        float2 fl = GunFlame(inp.uv, inp.color.x, inp.color.y, inp.color.z, saturate(-1.0 - inp.emis));
+        float  much = saturate(inp.color.w * fl.x * softDepth);
+        if (much <= 0.0004) discard;
+        return float4(FlameColour(fl.y, inp.color.y, inp.color.z) * 4.0, much * 0.25);
+    }
+    // Every shot has a flash of its own
+    if (shot > 0.5) {
+        float2 fl = MuzzleFlash(float2(d.x, -d.y), shot);
+        float  much = saturate(inp.color.a * fl.x * softDepth);
+        if (much <= 0.0004) discard;
+        return float4(FlashColour(inp.color.rgb, inp.emis, fl.y, shot) * 4.0, much * 0.25);
+    }
 
     // Classify particle family cleanly from (emis, color, quadSize) with zero VfxVertex layout changes:
     bool isCrimsonBlood = (inp.color.r > 0.22 && inp.color.g < 0.16 && inp.color.b < 0.16 && inp.emis <= 1.85);

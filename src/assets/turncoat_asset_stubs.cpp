@@ -13,6 +13,7 @@
 #include "tc_level_info.h"
 #include "tc_people_paint.h"
 #include "tc_rules_loader.h"
+#include "tc_soldier_moves.h"
 #include "tc_sound_library.h"
 #include "tc_ui_assets.h"
 #include "tc_wheels_loader.h"
@@ -187,9 +188,25 @@ const TcArsenalData& TcArsenal(const std::string&) {
 
 void PublishTcArsenal(const std::string&) {}
 
+// No gun has data of its own yet. What stands on the telescopes counts for all of them: 8x is eight times as near as the view from the hip
 const TcCarriedItem& TcGun(PrimaryWeaponId) {
-    static const TcCarriedItem kEmpty{};
-    return kEmpty;
+    static const TcCarriedItem kAny = [] {
+        TcCarriedItem any{};
+        for (size_t o = 0u; o < static_cast<size_t>(OpticAttachment::Count) && o < kOpticSlots; ++o) {
+            const float zoom = OpticZoomMultiplier(static_cast<OpticAttachment>(o));
+            if (zoom < 2.0f) continue;
+            TcSightView& v = any.spec.sights[o];
+            v.fov_deg = rad_to_deg(2.0f * std::atan(std::tan(deg_to_rad(55.0f) * 0.5f) / zoom));
+            v.look_mult = 1.0f / zoom;
+            if (zoom < 5.9f) continue;
+            v.zoom_in_s = v.view_in_s = 0.24f;
+            v.breath_control = true; // the hand is never still
+            v.sway_pitch = deg_to_rad(0.20f);
+            v.sway_yaw = deg_to_rad(0.26f);
+        }
+        return any;
+    }();
+    return kAny;
 }
 
 const TcCarriedItem& TcSidearmItem(SidearmId, uint8_t) {
@@ -481,7 +498,12 @@ void EvaluateAntClip(const AntClip&, float, const TcSkeleton& skel, std::vector<
     out = skel.local_bind_trs;
 }
 
-bool LoadTcSkeleton(const std::string&, TcSkeleton& out_skel, bool, bool, const std::string&) {
+bool LoadTcSkeleton(const std::string& name, TcSkeleton& out_skel, bool, bool, const std::string&) {
+    if (name.find("1p") != std::string::npos) return false; // there are no recordings of the player's own hands: see tc_own_hands.cpp
+    if (HasSoldierMoves()) {
+        out_skel = SoldierMovesSkeleton();
+        return out_skel.valid();
+    }
     const OpenAnimPack& pack = GetOpenAnimPack();
     if (!pack.loaded) return false;
     out_skel = pack.skel;
@@ -489,6 +511,10 @@ bool LoadTcSkeleton(const std::string&, TcSkeleton& out_skel, bool, bool, const 
 }
 
 bool LoadTcSoldierAnimBank(TcSoldierAnimBank& out_bank, const TcSkeleton& skel, bool, bool, const std::string&) {
+    if (HasSoldierMoves()) {
+        FillSoldierMovesBank(out_bank);
+        return out_bank.valid();
+    }
     const OpenAnimPack& pack = GetOpenAnimPack();
     if (!pack.loaded || !skel.valid()) return false;
     out_bank = TcSoldierAnimBank{};
@@ -550,6 +576,10 @@ const char* TcGadgetAntPackageEbx(KitGadgetId) { return ""; }
 
 void EvaluateSoldierAntPose(const TcSoldierAnimBank&, const TcSkeleton& skel, const SoldierAntState& st,
                             std::vector<BoneTrs>& out_trs, const char** out_clip_name, uint32_t* out_kind) {
+    if (HasSoldierMoves()) {
+        PoseSoldier(st, out_trs, out_clip_name, out_kind);
+        return;
+    }
     const OpenAnimPack& pack = GetOpenAnimPack();
     if (!pack.loaded) { out_trs = skel.local_bind_trs; return; }
 
@@ -615,8 +645,12 @@ void EvaluateSoldierAntPose(const TcSoldierAnimBank&, const TcSkeleton& skel, co
     if (out_kind) *out_kind = kind;
 }
 
-void CarryPoseOver(TcPoseBlend& blend, const TcSoldierAnimBank&, const TcSkeleton&, const SoldierAntState&,
+void CarryPoseOver(TcPoseBlend& blend, const TcSoldierAnimBank&, const TcSkeleton&, const SoldierAntState& st,
                    std::vector<BoneTrs>& pose, uint32_t kind, float dt) {
+    if (HasSoldierMoves()) {
+        CarrySoldierOver(blend, st, pose, kind, dt);
+        return;
+    }
     if (pose.empty()) return;
     if (blend.shown.size() != pose.size()) {
         blend.shown = pose;

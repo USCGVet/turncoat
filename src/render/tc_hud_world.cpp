@@ -878,7 +878,7 @@ void TcHud::Scope(const RenderFrameData& f) {
                         static_cast<KitEquipSlot>(hud.active_slot) == KitEquipSlot::Primary;
     const float zoom = OpticZoomMultiplier(hud.active_optic);
     const bool glass = HudUsesBinoculars(hud);
-    if (!glass && !(aiming && zoom >= 5.9f)) return;
+    if (!glass && (f.own_gun_moves ? !f.through_scope : !(aiming && zoom >= 5.9f))) return;
     scoped_ = true;
     if (!glass && f.held_model && f.held_model->magnified) return; // TC's scopes bring their own tube and lines
 

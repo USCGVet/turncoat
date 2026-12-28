@@ -146,7 +146,10 @@ void TcEffects::SetLevel(const LoadedLevel& level, uint32_t chances) {
     ground_ = std::move(ground);
     quality_ = quality;
     level_ = &level;
-    if (!level.tc_fx) return;
+    if (!level.tc_fx) {
+        if (level.tc_rules) BuildShapes();
+        return;
+    }
     data_ = level.tc_fx;
     guest_ = !level.tc_look;
     if (!guest_) look_.SetLevel(level);
@@ -964,7 +967,9 @@ bool TcEffects::InHandMuzzle(const RenderFrameData& f, Mat4& out, float& size) c
     const auto front = [&](const LoadedMesh& m) {
         if (m.bounds.valid()) tip = { (m.bounds.min_pt.x + m.bounds.max_pt.x) * 0.5f, lerp(m.bounds.min_pt.y, m.bounds.max_pt.y, 0.78f), m.bounds.max_pt.z };
     };
-    if (held) {
+    if (length_sq(f.own_muzzle) > 0.0f) {
+        tip = f.own_muzzle;
+    } else if (held) {
         if (held->anchors.valid) tip = held->anchors.barrel_muzzle_offset; // with what is screwed on in front
     } else if (gun->slot == SkinnedMeshSlot::ExtraWeapon) {
         const uint8_t w = static_cast<uint8_t>(ClampPrimaryWeaponId(f.hud.primary_weapon_id));
@@ -1593,7 +1598,14 @@ void TcEffects::BuildScreens(RenderFrameData& f, float dt) {
 
 void TcEffects::Update(RenderFrameData& f) {
     f.fx.Clear();
-    if (!data_ || !f.render_3d_world) return;
+    if (!f.render_3d_world) return;
+    if (!data_) {
+        if (shapes_.empty()) return;
+        f.fx.people_only = true;
+        cam_ = f.camera_pos;
+        frustum_ = Frustum6Planes::FromViewProj(f.camera_view_proj);
+        return BuildPeople(f);
+    }
     if (guest_) return UpdateAsGuest(f);
     std::erase_if(f.loose_meshes, IsOurs);
     f.fx.active = true;
@@ -1832,7 +1844,7 @@ void TcEffects::BuildPeople(RenderFrameData& f) {
             if (shape.moved) c = shape.post.transform_point(c);
             body.balls[k] = place.transform_point(c);
         }
-        if (dead) WatchDead(body.balls[std::min(shape.chest, n - 1u)]);
+        if (dead && data_) WatchDead(body.balls[std::min(shape.chest, n - 1u)]);
         if (!seen) continue;
 
         const Body* before = nullptr;
@@ -1856,7 +1868,7 @@ void TcEffects::BuildPeople(RenderFrameData& f) {
         }
         p.radius = std::min(p.radius, 1.6f) + 0.55f;
         // Outside most of the light comes from above and is blocked for real by the shadow maps or rays
-        p.shade = lerp(0.95f, 0.55f, saturate(look_.OpenSky(p.middle))) * saturate((60.0f - std::sqrt(near_one.away)) / 12.0f);
+        p.shade = lerp(0.95f, 0.55f, data_ ? saturate(look_.OpenSky(p.middle)) : 1.0f) * saturate((60.0f - std::sqrt(near_one.away)) / 12.0f);
         f.fx.people.push_back(p);
         bodies_.push_back(body);
     }

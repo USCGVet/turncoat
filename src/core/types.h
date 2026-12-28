@@ -121,7 +121,9 @@ enum class MaterialClass : uint8_t {
     Wood = 7,
     Concrete = 8,
     SightMark = 9,  // shines by itself: reticles and glowing dots of sights, black surround of a scope
-    Painted = 10    // TC's vehicles: dirt, wear and seams are in the pictures already (TcVehiclePaint), the shaders add none
+    Painted = 10,   // TC's vehicles: dirt, wear and seams are in the pictures already (TcVehiclePaint), the shaders add none
+    OwnPictures = 11 // our own guns: three pictures say it all. Colour, relief, and in the third how open to the light a spot lies (red),
+                     // how rough it is (green) and how much of it is bare metal (blue). The shaders add nothing
 };
 
 struct SubMesh {
@@ -356,8 +358,8 @@ struct LoadedMesh {
 // Moves a hand-held weapon mesh onto the weapon bone of a TC soldier (row vectors: mesh -> bone space). TC's own models
 // go back to where they were modelled around the grip; a stand-in centred on its middle gets its stock to the shoulder.
 inline Mat4 WeaponMeshOnBone(bool is_tc_model, const Mat4& inv_post_transform, const AABB& bounds) {
-    if (is_tc_model) return inv_post_transform;
-    return Mat4::translation({ 0.0f, -0.04f, (bounds.valid() ? bounds.max_pt.z : 0.40f) + 0.02f });
+    (void)bounds;
+    return is_tc_model ? inv_post_transform : Mat4::identity(); // Turncoat's guns: the pose knows where their grips are
 }
 
 // Pure-C++ geometric fallback anchor extraction from normalized 1P weapon vertices (F-R3b / F-R5)
@@ -1594,40 +1596,53 @@ inline float unpack_soldier_strafe_norm(uint32_t team_and_flags) {
 // How a soldier's legs go. TC has loops for walking, running and sprinting in four directions and mixes those next to what is
 // asked for; the pose and the length of a step both go by this, so the feet stay where they are put down.
 struct SoldierGait {
+    struct Step {               // two movements side by side, and how much of the second one: together they go exactly where the soldier goes
+        uint8_t a = 0u, b = 0u;
+        float share = 0.0f, metres = 1.0f;
+    };
+    Step walk, run;             // of eight directions, clockwise from straight ahead (crawling: of four); `walk` also crouched and crawling
     float runs = 0.0f;          // 0 = walking, 1 = running (standing only)
     float sprints = 0.0f;
-    bool back = false;          // from the sides to straight back
-    float side[2] = {};         // how much of it is the loop to the side: walking (also crouched and crawling), running
+    float stretch = 1.0f;       // how much longer the steps are than in the recording
     float stride = 1.0f;        // m covered by one full left + right step
 };
 
 inline SoldierGait soldier_gait(uint32_t stance, float speed_mps, float forward_dot, float right_dot) {
-    // Metres per loop, measured from the clips: ahead, aside, back
-    constexpr float kWalk[3] = { 1.87f, 1.31f, 1.44f }, kRun[3] = { 2.78f, 1.59f, 1.68f }, kSneak[3] = { 1.45f, 1.42f, 1.15f }, kCrawl[3] = { 0.74f, 0.48f, 0.78f };
-    constexpr float kSprint = 3.11f;
+    // Metres per loop of Turncoat's own movements (assets/animations/soldier_moves.tcmove), in steps of 45 degrees to the right
+    constexpr float kWalk[8] = { 1.47f, 1.02f, 1.08f, 1.16f, 1.12f, 1.21f, 0.74f, 0.96f }, kRun[8] = { 2.14f, 2.10f, 1.37f, 1.60f, 1.18f, 1.62f, 1.19f, 1.94f };
+    constexpr float kSneak[8] = { 1.19f, 1.45f, 0.81f, 1.08f, 0.92f, 0.97f, 1.04f, 1.25f }, kCrawl[4] = { 0.99f, 0.85f, 0.71f, 0.86f }, kSprint = 3.09f;
     const auto eased = [](float x) { x = clamp_val(x, 0.0f, 1.0f); return x * x * (3.0f - 2.0f * x); };
     const float len = std::sqrt(forward_dot * forward_dot + right_dot * right_dot);
-    const float ahead = len > 1e-3f ? forward_dot / len : 1.0f, aside = len > 1e-3f ? std::fabs(right_dot) / len : 0.0f;
-    SoldierGait g;
-    g.back = ahead < -0.16f;
-    const float along = g.back ? -ahead : std::max(0.0f, ahead);
-    // Mixed so that the feet go exactly where the soldier goes, although a step aside is shorter than one ahead
-    const auto mixed = [&](const float (&m)[3], float& side) {
-        const float s = m[g.back ? 2 : 0], a = m[1], sum = s * aside + a * along;
-        side = sum > 1e-4f ? s * aside / sum : 0.0f;
-        const float x = side * a, z = (1.0f - side) * s;
-        return std::sqrt(x * x + z * z);
+    const float ahead = len > 1e-3f ? forward_dot / len : 1.0f;
+    float way = len > 1e-3f ? std::atan2(right_dot, forward_dot) : 0.0f;
+    if (way < 0.0f) way += 6.2831853f;
+    const auto step = [&](const float* metres, uint8_t of) {
+        SoldierGait::Step s;
+        const float each = 6.2831853f / static_cast<float>(of), at = way / each;
+        s.a = static_cast<uint8_t>(static_cast<uint32_t>(at) % of);
+        s.b = static_cast<uint8_t>((s.a + 1u) % of);
+        const float past = (at - std::floor(at)) * each, to = each - past;
+        const float x = metres[s.a] * std::sin(past), y = metres[s.b] * std::sin(to);
+        s.share = x + y > 1e-5f ? x / (x + y) : 0.0f;
+        s.metres = (1.0f - s.share) * metres[s.a] * std::cos(past) + s.share * metres[s.b] * std::cos(to);
+        return s;
     };
+    SoldierGait g;
     if (stance != 0u) {
-        g.stride = mixed(stance == 2u ? kCrawl : kSneak, g.side[0]);
+        g.walk = stance == 2u ? step(kCrawl, 4u) : step(kSneak, 8u);
+        g.stretch = stance == 2u ? 1.0f : clamp_val(speed_mps / (1.25f * g.walk.metres), 1.0f, 1.22f);
+        g.stride = g.walk.metres * g.stretch;
         return g;
     }
     const float slow = 1.0f - std::max(0.0f, ahead);        // nobody runs as fast sideways
     const float from = 2.4f - 0.7f * slow, to = 3.4f - 1.0f * slow;
     g.runs = eased((speed_mps - from) / (to - from));
     g.sprints = eased((speed_mps - 4.6f) / 0.8f) * eased((ahead - 0.45f) / 0.3f);
-    const float walk = mixed(kWalk, g.side[0]), run = mixed(kRun, g.side[1]);
-    g.stride = (walk + (run - walk) * g.runs) * (1.0f - g.sprints) + kSprint * g.sprints;
+    g.walk = step(kWalk, 8u);
+    g.run = step(kRun, 8u);
+    const float metres = lerp(lerp(g.walk.metres, g.run.metres, g.runs), kSprint, g.sprints), often = lerp(lerp(1.05f, 1.50f, g.runs), 1.75f, g.sprints); // steps a second one would like to take
+    g.stretch = clamp_val(speed_mps / (often * metres), 1.0f, 1.25f);
+    g.stride = metres * g.stretch;
     return g;
 }
 
@@ -1665,7 +1680,10 @@ enum class ParticleType : uint32_t {
     Smoke = 2,
     DirtPuff = 3,
     SparkBlood = 4,
-    WaterSplash = 5
+    WaterSplash = 5,
+    // A flame that shoots out of a muzzle: `pos` is there, color.xyz the way to its tip and color.w how much of it there is, size
+    // its width, rotation the number of its shape, emissive 0 = a thin flame .. 1 = a blast. Only the picture has them (tc_gunfire.cpp)
+    GunFlame = 6
 };
 
 struct alignas(16) ParticleInstance {
@@ -1678,6 +1696,42 @@ struct alignas(16) ParticleInstance {
     float emissive = 1.0f;      // 0 = alpha smoke/dust, >0 = additive HDR glow
 };
 static_assert(sizeof(ParticleInstance) == 48, "ParticleInstance must be 48 bytes");
+
+// The flash at the muzzle of a gun lasts three pictures, and no two look alike (tc_flash_hlsl.h). Sixteen whole turns on top of
+// its `rotation` tell it from embers and the like, and the angle itself is the number of its shape: 1 .. 256, 0 = none. Before it
+// is drawn one of a pistol gets 256 more, one of a machine gun 512: those of each kind of gun look different.
+constexpr float kFlashMark = 16.0f * kTwoPi;
+enum class FlashLook : uint32_t { Rifle = 0, Pistol = 1, Heavy = 2 };
+inline uint32_t FlashShapeOf(const ParticleInstance& p) {
+    if (p.type != static_cast<uint32_t>(ParticleType::MuzzleFlash) || p.rotation < kFlashMark - 1.0f) return 0u;
+    return 1u + static_cast<uint32_t>(clamp_val((p.rotation - kFlashMark) / kTwoPi * 255.0f + 0.5f, 0.0f, 767.0f));
+}
+inline FlashLook FlashLookOf(uint32_t shape) { return shape == 0u ? FlashLook::Rifle : static_cast<FlashLook>((shape - 1u) / 256u); }
+inline void SetFlashLook(ParticleInstance& p, FlashLook look) {
+    const uint32_t shape = FlashShapeOf(p);
+    if (shape != 0u) p.rotation = kFlashMark + static_cast<float>((shape - 1u) % 256u + 256u * static_cast<uint32_t>(look)) * (kTwoPi / 255.0f);
+}
+// Through the sights their own flash must not hide what they aim at. That of a machine gun is seen all around them (tc_gunfire.cpp)
+inline void DimFlash(ParticleInstance& p) {
+    const bool heavy = FlashLookOf(FlashShapeOf(p)) == FlashLook::Heavy;
+    p.color.w *= 0.28f;
+    p.emissive = std::min(p.emissive, heavy ? 2.2f : 1.25f);
+    p.size = std::min(p.size, heavy ? 0.34f : 0.16f);
+    if (!heavy) p.color = { std::min(p.color.x, 1.0f), std::min(p.color.y, 0.56f), std::min(p.color.z, 0.16f), p.color.w };
+}
+// How large it is, as a share of the largest one; the shaders count the same way (FlashSize in render/tc_flash_hlsl.h)
+inline float FlashSizeOf(uint32_t shape) {
+    const uint32_t n = shape % 8u;
+    if (FlashLookOf(shape) == FlashLook::Pistol) return n < 3u ? 0.55f : n < 6u ? 0.75f : 1.0f;
+    if (FlashLookOf(shape) == FlashLook::Heavy) return n < 4u ? 0.85f : 1.0f;
+    return shape == 0u ? 1.0f : n < 1u ? 0.38f : n < 3u ? 0.50f : n < 5u ? 0.67f : n < 6u ? 0.85f : 1.0f;
+}
+// Some of them light up more around them than others, a small one less than a large one, and that of a machine gun most of all
+inline float FlashGlowOf(uint32_t shape) {
+    const float f = static_cast<float>(shape) * 0.6180340f;
+    const float gun = FlashLookOf(shape) == FlashLook::Pistol ? 0.70f : FlashLookOf(shape) == FlashLook::Heavy ? 1.80f : 1.0f;
+    return shape == 0u ? 1.0f : (0.80f + 0.40f * (f - std::floor(f))) * (0.55f + 0.45f * FlashSizeOf(shape)) * gun;
+}
 
 struct VehicleRenderState {
     int32_t vehicle_id = -1;
@@ -2547,6 +2601,11 @@ struct RenderFrameData {
     // drawn with, and the pieces of what the soldiers carry, in the order of `soldiers`
     std::shared_ptr<const HeldModel> held_model;
     float held_fov_deg = 55.0f;
+    // Games without recorded hands: how the gun of skinned_draws' stand-in moves before the eyes (sim/tc_gun_moves.h)
+    Vec3 own_muzzle{};                      // where a shot leaves it
+    bool own_gun_moves = false;
+    bool through_scope = false;             // their eye is at a telescope: what it shows is the picture, the gun is not to be seen
+    Mat4 gun_moves = Mat4::identity();
     std::array<Vec4, 8> sensor_colors{};    // flir_mode 3: from cold to hot
     // flir_mode 3: the glass with the infrared picture, everything around it stays as it is. Its middle to the right of and
     // above the middle of the screen and its radius, all in half heights of the screen; how far it is switched on

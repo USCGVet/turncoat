@@ -1815,6 +1815,26 @@ float4 StaticPS(StaticVSOut i, bool isFrontFace : SV_IsFrontFace) : SV_TARGET
     // Mode 12: reticles, glowing dots and the black surround of TC's sights; the texture, if any, says where the lines are
     if (isSightMark)
     {
+        if (gColorTint.a > 1.5)
+        {
+            // Our own sights: a ring and a dot, or a dot alone, which hang in the distance where the shot goes, in the middle of the picture.
+            // One sees them through the glass alone, and only while one looks along the gun
+            const bool bare = gColorTint.a > 2.5;
+            float3 to = normalize(i.worldPos - gCamPosTime.xyz), ahead = normalize(gCamFwdWater.xyz);
+            float3 side = normalize(cross(float3(0.0, 1.0, 0.0), ahead)), over = cross(ahead, side);
+            float2 at = float2(dot(to, side), dot(to, over)) / max(dot(to, ahead), 0.1);
+            float r = length(at), fine = max(fwidth(r), 1e-5), thick = max(0.00085, fine * 0.75);
+            float2 far = abs(at);
+            float ring = 1.0 - smoothstep(thick, thick + fine, abs(r - 0.0185));
+            float tick = (1.0 - smoothstep(thick, thick + fine, min(far.x, far.y))) * step(0.0185, r) * (1.0 - smoothstep(0.0255, 0.0255 + fine, r));
+            float big = max(bare ? 0.0019 : 0.0012, fine), spot = 1.0 - smoothstep(big, big + fine, r);
+            float glow = exp(-abs(r - 0.0185) * 420.0) * 0.10 + exp(-r * 520.0) * 0.16;
+            if (bare) { ring = 0.0; tick = 0.0; glow = exp(-r * 360.0) * 0.22; }
+            float along = smoothstep(0.9890, 0.9965, abs(dot(normalize(i.normal), ahead)));
+            float3 red = float3(1.0, 0.045, 0.020);
+            float seen = saturate(max(max(ring, tick), spot) + glow) * along;
+            return float4(red * 1.9, seen);
+        }
         // Finer than the pixels ask for: on long guns the reticle is so small that its lines would fade away
         float3 fine = gDiffuseTex.SampleGrad(gAnisoWrap, i.uv, duv1Tex * 0.3, duv2Tex * 0.3).rgb;
         float mark = max(centerTexLuma, dot(fine, float3(0.299, 0.587, 0.114))) * 1.15;
@@ -1827,24 +1847,20 @@ float4 StaticPS(StaticVSOut i, bool isFrontFace : SV_IsFrontFace) : SV_TARGET
     {
         float mask = 0.0;
         float coreHeat = 0.0;
-        float flick = ValueNoise2D(i.uv * 6.5 + float2(gCamPosTime.w * 23.0, gCamPosTime.w * 17.0));
+        float shot = round(i.tint.a); // every shot has a flash of its own
+        float flick = ValueNoise2D(i.uv * 6.5 + float2(shot * 3.7, shot * 1.9));
         if (i.uv.x > 1.5)
         {
-            // Radial 6-lobe flash-hider flame star perpendicular to barrel
-            float2 p = float2(i.uv.x - 2.0, i.uv.y) * 2.0 - 1.0;
-            float r = length(p);
-            float ang = atan2(p.y, p.x);
-            float lobes = 0.44 + 0.50 * pow(abs(cos(ang * 3.0 + flick * 0.45)), 1.85);
-            float starShape = saturate(1.0 - r / max(lobes, 0.15));
-            float outerClip = 1.0 - smoothstep(0.78, 0.98, r);
-            mask = pow(starShape, 1.45) * outerClip * (0.78 + 0.22 * flick);
-            coreHeat = exp(-r * r * 11.0);
+            // Flames that shoot out sideways, across the barrel
+            float2 fl = MuzzleFlash(float2(i.uv.x - 2.0, i.uv.y) * 2.0 - 1.0, shot);
+            mask = fl.x;
+            coreHeat = fl.y;
         }
         else
         {
             // Axial tapered forward flame jet (u=0.5 centerline, v=0 bore base -> v=1 pointed flame tip)
             float uDist = abs(i.uv.x - 0.5) * 2.0;
-            float v = saturate(i.uv.y);
+            float v = saturate(i.uv.y / lerp(0.45, 1.0, FlashDie(shot, 60.0)));
             float taper = (1.0 - v) * (0.48 + 0.52 * sin(saturate(v * 1.15) * 3.14159));
             float across = saturate(1.0 - uDist / max(taper + 0.06, 0.06));
             float axial = smoothstep(0.0, 0.10, v) * pow(saturate(1.0 - v), 1.35);
@@ -2048,7 +2064,8 @@ float4 StaticPS(StaticVSOut i, bool isFrontFace : SV_IsFrontFace) : SV_TARGET
 
     // Sprint 32: Vehicle material class hint encoded in fractional flags (4.0/5.0=CARC, 4.2/5.2=Clearcoat, 4.4/5.4=Aviation)
     float vehSub = frac(flags);
-    bool isPainted       = matClass == 10u; // TC's vehicles: wear, dirt and seams are in their pictures
+    bool isOwnPictures   = matClass == 11u && hasSpecTex;
+    bool isPainted       = matClass == 10u || isOwnPictures; // TC's vehicles: wear, dirt and seams are in their pictures
     bool isAutoClearcoat = isHotVehicle && !isPainted && ((matClass == 3u) || (vehSub > 0.12 && vehSub < 0.32) || (vehSub < 0.08 && gMatParams.x < 0.20 && gMatParams.y > 0.75));
     bool isAviation      = isHotVehicle && !isPainted && (matClass != 3u) && (matClass != 1u) && (vehSub >= 0.32 && vehSub < 0.55);
     bool isCarcArmor     = isHotVehicle && !isPainted && !isAutoClearcoat && !isAviation;
@@ -2323,7 +2340,19 @@ float4 StaticPS(StaticVSOut i, bool isFrontFace : SV_IsFrontFace) : SV_TARGET
         vehClearcoat *= 1.0 - soot;
     }
 
-    if (isGunmetalWeapon)
+    if (isOwnPictures)
+    {
+        // Our own guns: everything about them is in their pictures
+        cavityAo = sp.r;
+        roughness = clamp(sp.g, 0.07, 0.98);
+        metallic = sp.b;
+        N = SampleNormalAndGlossEx(geomN, i.worldPos, i.uv, gNormalTex, gAnisoWrap, 1.0, gMatTexFlags.z, 1.0).xyz;
+        // Where many small edges share a pixel, their glints are spread out instead of flickering
+        float3 bend = fwidth(N);
+        roughness = saturate(sqrt(roughness * roughness + min(dot(bend, bend) * 0.25, 0.18)));
+        glossMask = 1.0 - roughness;
+    }
+    else if (isGunmetalWeapon)
     {
         // Sprint 23 + 64 + M2: AAA Turncoat / TC Parkerized Gunmetal & Polymer PBR driven by *_s when bound!
         float texLuma = dot(rawRgb, float3(0.299, 0.587, 0.114));
@@ -2420,6 +2449,13 @@ float4 StaticPS(StaticVSOut i, bool isFrontFace : SV_IsFrontFace) : SV_TARGET
         // Subtle organic frond height/tip vibrancy (sunlit crown tips pop cleanly against Pacific sky!)
         float crownLift = saturate(max(0.0, i.localPos.y) / 9.0);
         albedo *= lerp(float3(0.92, 0.96, 0.90), float3(1.08, 1.12, 0.96), crownLift * 0.65 + veinRib * 0.35 * folFade);
+    }
+    else if (isTcArms)
+    {
+        // Sleeves and gloves have their weave in their own picture
+        roughness = clamp(roughScale, 0.55, 0.96);
+        metallic = 0.0;
+        glossMask = 0.1;
     }
     else if (!isAutoClearcoat && !isPainted)
     {
@@ -2519,11 +2555,21 @@ float4 StaticPS(StaticVSOut i, bool isFrontFace : SV_IsFrontFace) : SV_TARGET
         float3 kD = (1.0 - F) * (1.0 - metallic * 0.72);
         direct = sunLin * gSunDirIntensity.w * (albedo * kD * diffuseTerm * shadow * cavityAo + specContrib + coatSpecContrib);
     }
+    else if (isOwnPictures)
+    {
+        float3 ownF0 = lerp(float3(0.04, 0.04, 0.04), albedo, metallic);
+        float3 ownF = F_Schlick(saturate(dot(H, V)), ownF0);
+        float3 glint = min(D_GGX(ndoth, roughness) * G_SmithGGX(max(ndotv, 0.001), max(ndotl, 0.001), roughness) * ownF
+                           / max(4.0 * max(ndotv, 0.001) * max(ndotl, 0.001), 0.001), float3(6.0, 6.0, 6.0));
+        direct = sunLin * gSunDirIntensity.w * ndotl * shadow * (albedo * (1.0 - ownF) * (1.0 - metallic) * lerp(0.5, 1.0, cavityAo) + glint * 2.0 * cavityAo);
+        envRefl = EvaluateSkyIBL(reflDir, N, roughness) * EnvBRDFApprox(ownF0, roughness, ndotv) * 0.62 * cavityAo;
+    }
     else
     {
         float microRoughDelta = lerp(worldMicro.w, uvMetalMicro.w, isMetalSurf);
         float specPower = lerp(isGunmetalWeapon ? 260.0 : 240.0, 14.0, roughness);
         float specScale = lerp(0.18, isGunmetalWeapon ? 1.65 : 1.42, metallic) * lerp(0.68, 1.38, glossMask) * saturate(1.0 - microRoughDelta * 1.15);
+        if (isTcArms) specScale *= 0.22; // cloth
         float spec = pow(ndoth, specPower) * specScale * ndotl * shadow;
         if (isGunmetalWeapon)
         {
@@ -2554,7 +2600,7 @@ float4 StaticPS(StaticVSOut i, bool isFrontFace : SV_IsFrontFace) : SV_TARGET
         else
         {
             float3 propBrdf = EnvBRDFApprox(propF0, roughness, ndotv);
-            float reflGain = isFoliageLeaf ? 0.08
+            float reflGain = isFoliageLeaf ? 0.08 : isTcArms ? 0.25
                            : (matClass == 3u ? 1.12
                            : (matClass == 2u ? 1.05
                            : (matClass == 1u ? 0.42 : 0.72)));
@@ -2592,7 +2638,7 @@ float4 StaticPS(StaticVSOut i, bool isFrontFace : SV_IsFrontFace) : SV_TARGET
                    + specTint * spec + float3(1,1,1) * clearcoatSpec);
         }
     }
-    float3 ambient = albedo * ComputeHemisphereAmbient(N) * cavityAo;
+    float3 ambient = albedo * ComputeHemisphereAmbient(N) * cavityAo * (isOwnPictures ? 1.0 - metallic : 1.0);
     float3 dynLights = EvaluateDynamicPointLights(i.worldPos, N, V, albedo, roughness, metallic) * (isGunmetalWeapon ? 1.35 : 1.0);
 
     if (B3On())
@@ -4854,13 +4900,25 @@ ParticleVSOut ParticleVS(ParticleVSIn v)
     float3 camRight = float3(gView._11, gView._21, gView._31);
     float3 camUp    = float3(gView._12, gView._22, gView._32);
 
+    if (v.type == 6u) { // a flame out of a muzzle
+        ParticleVSOut f = (ParticleVSOut)0;
+        float reach;
+        float3 at = FlameCorner(v.posSize.xyz, v.color.xyz, v.posSize.w, v.corner, gCamPosTime.xyz, camRight, f.uv, reach);
+        f.pos = mul(float4(at, 1.0), gViewProj);
+        f.color = float4(reach, v.rotation, v.emissive, v.color.w);
+        f.extra = float4(6.0, v.ageFrac, v.rotation, v.emissive);
+        f.worldRad = float4(at, v.posSize.w);
+        return f;
+    }
+
     // Keep hot shrapnel sparks aligned straight along their velocity/rotation axis; swirl fire & smoke gently
     float spinRate = (v.type == 4u && v.emissive > 1.85) ? 0.0 : ((v.type == 0u) ? 0.25 : 0.95);
-    float rot = v.rotation + v.ageFrac * spinRate;
+    bool gunFlash = v.type == 0u && v.rotation > 90.0; // stands still, its shape comes from its number
+    float rot = gunFlash ? 0.0 : v.rotation + v.ageFrac * spinRate;
     float c = cos(rot), s = sin(rot);
     float2 rc = float2(v.corner.x * c - v.corner.y * s, v.corner.x * s + v.corner.y * c);
 
-    float3 wp = v.posSize.xyz + (camRight * rc.x + camUp * rc.y) * v.posSize.w;
+    float3 wp = v.posSize.xyz + (camRight * rc.x + camUp * rc.y) * v.posSize.w * (gunFlash ? 0.6 : 1.0);
 
     ParticleVSOut o;
     o.pos      = mul(float4(wp, 1.0), gViewProj);
@@ -4894,6 +4952,13 @@ float3 ParticleBlackbodyFire(float temp)
 #pragma warning(disable : 4000) // the compiler loses track of the many returns
 float4 ParticleColor(ParticleVSOut i)
 {
+    if (i.extra.x > 5.5) { // a flame out of a muzzle
+        float2 fl = GunFlame(i.uv, i.color.x, i.color.y, i.color.z, saturate(i.extra.y));
+        float much = fl.x * i.color.w;
+        if (much < 0.0004) discard;
+        if (gThermalParams.x > 0.5) { float warm = (3.0 + fl.y * 2.5) * much; return float4(warm, warm, warm, much * 0.35); }
+        return float4(FlameColour(fl.y, i.color.y, i.color.z) * much, much * 0.25);
+    }
     float r = length(i.uv);
     if (r > 1.0) discard;
 
@@ -5023,6 +5088,20 @@ float4 ParticleColor(ParticleVSOut i)
         }
         float camDistM = length(i.worldRad.xyz - gCamPosTime.xyz);
         float nearCamFadeM = (i.worldRad.w > 1.8) ? smoothstep(1.2, 6.2, camDistM) : 1.0;
+        if (seed > 90.0)
+        {
+            // A gun: every shot has a flash of its own
+            float shot = 1.0 + round((seed - 100.530965) / 6.2831853 * 255.0);
+            float2 fl = MuzzleFlash(i.uv, shot);
+            float much = fl.x * i.color.a * (1.0 - age01 * 0.45) * nearCamFadeM;
+            if (much < 0.0004) discard;
+            if (gThermalParams.x > 0.5)
+            {
+                float tGun = (3.0 + fl.y * 2.5) * much;
+                return float4(tGun, tGun, tGun, much * 0.35);
+            }
+            return float4(FlashColour(i.color.rgb, emissive, fl.y, shot) * much, much * 0.25);
+        }
         float ang = atan2(i.uv.y, i.uv.x);
         float star6 = 0.50 + 0.50 * cos(ang * 6.0 + seed * 3.0);
         float star3 = 0.50 + 0.50 * cos(ang * 3.0 - seed * 5.0);

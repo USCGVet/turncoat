@@ -58,7 +58,8 @@ bool WarSimulation::Impl::tc_gun_in_hands(uint32_t who, Mat4& at, Vec3& vel, Vec
     std::vector<assets::BoneTrs> trs;
     const auto gun_in = [&](const assets::SoldierAntState& st) {
         assets::EvaluateSoldierAntPose(shared_ant_->bank, shared_ant_->skel_3p, st, trs);
-        return ConjugateMirrorX(assets::ComputeSkeletonBoneModelTransform(shared_ant_->skel_3p, trs, shared_ant_->bank.wep_root_bone)) *
+        const Mat4 in_pose = assets::ComputeSkeletonBoneModelTransform(shared_ant_->skel_3p, trs, shared_ant_->bank.wep_root_bone);
+        return (shared_ant_->skel_3p.name == "tc_mpfb2_54" ? in_pose : ConjugateMirrorX(in_pose)) * // Turncoat's own skeleton is not mirrored
                Mat4::rotation_y(yaw) * Mat4::translation(feet);
     };
     constexpr float kBefore = 1.0f / 30.0f;

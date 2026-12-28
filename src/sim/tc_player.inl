@@ -808,7 +808,7 @@ void fire_once(TcStep& c, const TcHeldGun& g, float interval) {
         mf.pos = eye + dir * lerp(0.95f, 1.38f, ads) + rgt * lerp(0.2f, 0.02f, ads) - up * lerp(0.14f, 0.18f, ads);
         mf.vel = dir * 4.5f;
         mf.color = { 1.0f, 0.74f, 0.36f, lerp(0.84f, 0.36f, ads) * (g.shot.hides_flash ? 0.3f : 1.0f) };
-        mf.size = lerp(0.36f, 0.12f, ads) * (g.shot.hides_flash ? 0.4f : 1.0f);
+        mf.size = lerp(0.36f, 0.12f, ads) * (g.shot.hides_flash ? 0.4f : 1.0f) * (g.sidearm ? 0.6f : 1.0f);
         mf.life = lerp(0.052f, 0.030f, ads);
         mf.type = ParticleType::MuzzleFlash;
         mf.emissive = lerp(2.6f, 1.15f, ads) * (g.shot.hides_flash ? 0.3f : 1.0f);

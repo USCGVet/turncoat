@@ -378,6 +378,10 @@ struct ActiveParticle {
     uint8_t alive = 1;
     int32_t building_idx = -1;
 };
+// The flash of a gun, and not an ember or the glow of a medkit
+inline bool IsGunFlash(const ActiveParticle& p) {
+    return p.type == static_cast<uint32_t>(ParticleType::MuzzleFlash) && p.max_life < 0.1f && p.gravity == 0.0f;
+}
 
 // Sprint 16: Per-building structural health, collapse animation & collider disabling state
 struct DestructibleBuilding {

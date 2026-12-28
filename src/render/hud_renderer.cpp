@@ -3505,7 +3505,7 @@ void HudRenderer::RenderInGameHud(
     const float U = clamp_val(frame.ui_scale > 0.05f ? frame.ui_scale : (H / 1080.0f), 0.68f, 3.50f);
     const MinimapWorldBounds map_bounds = ResolveMapBounds(frame, level_minimap_bounds_, terrain_world_x_, terrain_world_z_);
     const bool sniper_scope = (!frame.held_model && hud.in_vehicle_idx < 0 && !hud.free_cam && // TC's scopes bring their own surround
-                               hud.player_alive && hud.weapon_idx == 3 && hud.ads_active);
+                               hud.player_alive && (frame.own_gun_moves ? frame.through_scope : hud.weapon_idx == 3 && hud.ads_active));
     const bool binoculars = HudUsesBinoculars(hud);
 
     // ------------------------------------------------------------------------

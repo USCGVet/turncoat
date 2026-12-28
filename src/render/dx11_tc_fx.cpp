@@ -246,7 +246,7 @@ void Dx11TcFx::Upload(ID3D11DeviceContext* ctx, Rows& rows, const void* data, si
 
 void Dx11TcFx::BeginFrame(ID3D11DeviceContext* ctx, const RenderFrameData& frame) {
     const TcFxFrame& f = frame.fx;
-    active_ = (f.active || f.guest) && sheet_ && normals_;
+    active_ = ((f.active || f.guest) && sheet_ && normals_) || f.people_only;
     guest_ = f.guest;
     have_still_ = false;
     quad_count_ = person_count_ = 0u;

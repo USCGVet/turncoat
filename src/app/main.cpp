@@ -20,6 +20,7 @@
 #include "../core/holiday.h"
 #include "../render/tc_effects.h"
 #include "../render/holiday.h"
+#include "../render/tc_gunfire.h"
 #include "../sim/tc_career.h"
 #include "../sim/static_collider.h"
 #include "../sim/player_and_vehicles.h"
@@ -223,6 +224,7 @@ input::KeyGroup key_group(const PlayerHudState& hud) {
 
 render::TcEffects g_effects; // of the level that is loaded, silent on all but TC levels
 render::HolidayDress g_holiday;
+render::TcGunfire g_gunfire;  // flashes at their muzzles, empty cases
 bool g_may_dress_up = true;   // false: pictures and measurements that did not ask for it
 uint32_t g_chances = 0u;      // 1: pictures and measurements, where the level's fires and lamps do the same every time
 
@@ -1360,6 +1362,7 @@ bool load_level_into_engine(
         LoadClock::Part part("placements, holiday");
         sim::PopulateTcEnvironmentPlacements(level);
         if (g_may_dress_up) g_holiday.SetLevel(level);
+        g_gunfire.SetLevel(level);
     }
 
     auto t1 = std::chrono::steady_clock::now();
@@ -2045,6 +2048,7 @@ int main(int argc, char** argv) {
     renderer.ApplyOptions(options_state);
     g_effects.SetQuality(options_state.picture.effects);
     g_effects.SetGround([&war_sim](const Vec3& feet) { return war_sim.QueryGround(feet); });
+    g_gunfire.SetTouch([&war_sim](const Vec3& from, const Vec3& to, Vec3& at, Vec3& normal) { return war_sim.Touches(from, to, at, normal); });
     if (cfg.enable_audio || has_wav_capture) {
         apply_sound_options(options_state);
         audio_eng.SetOcclusionQuery([&war_sim](const Vec3& listener, const Vec3& source) -> float {
@@ -5748,7 +5752,8 @@ int main(int argc, char** argv) {
         StageClock::Mark("effects: moving them");
         render::AddWallEdges(frame, level);
         g_holiday.Dress(frame);
-        StageClock::Mark("wall edges, holiday");
+        g_gunfire.Update(frame);
+        StageClock::Mark("wall edges, holiday, empty cases");
         const float fx_ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - fx_start).count();
         // These cameras stand beside a stranger: our own gun would only be in the way
         if (tour_at < tour.size() && tour[tour_at].effect[0] == '@') {

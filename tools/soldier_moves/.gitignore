@@ -1,0 +1,5 @@
+# What the scripts write on their way
+*.npz
+*.npy
+*.png
+*.jpg

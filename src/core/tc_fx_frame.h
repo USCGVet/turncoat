@@ -92,6 +92,7 @@ struct TcFxLamp {
 struct TcFxFrame {
     bool active = false;                                   // a TC level plays its own effects: the old sprites stay away
     bool guest = false;                                    // another level plays some of them besides its own sprites
+    bool people_only = false;                              // a level without any: only how its soldiers have moved and what they darken
     std::vector<TcFxQuad> quads;                          // far to near
     std::vector<TcFxDecalBox> decals;                     // in the order they are drawn
     std::vector<TcFxLight> lights;
@@ -103,7 +104,7 @@ struct TcFxFrame {
     std::vector<TcFxLamp> lamps;
 
     void Clear() {
-        active = guest = false;
+        active = guest = people_only = false;
         quads.clear();
         decals.clear();
         lights.clear();
